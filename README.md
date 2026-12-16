@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="packages/vscode-extension/media/logo.png" alt="Grovekeeper icon" width="88" />
+  <img src="packages/vscode-extension/media/logo.png" alt="Branchdock icon" width="88" />
 </p>
 
-# Grovekeeper
+# Branchdock
 
 A development environment orchestrator for Git worktrees and AI coding agents.
 
@@ -15,10 +15,10 @@ Create a Git worktree and get an independently runnable development environment:
   - [Option A: Automated setup scripts](#option-a-automated-setup-scripts)
   - [Option B: Manual step-by-step setup](#option-b-manual-step-by-step-setup)
 - [Quick Start Walkthrough](#quick-start-walkthrough)
-- [CLI (`gk`)](#cli-gk)
-- [MCP Server (`gk-mcp`)](#mcp-server-gk-mcp)
+- [CLI (`bd`)](#cli-bd)
+- [MCP Server (`bd-mcp`)](#mcp-server-bd-mcp)
 - [VS Code Extension](#vs-code-extension)
-- [Configuration (`.grovekeeper.json`)](#configuration-grovekeeperjson)
+- [Configuration (`.branchdock.json`)](#configuration-branchdockjson)
 - [Features](#features)
 - [Architecture](#architecture)
 - [Packages & Development Scripts](#packages--development-scripts)
@@ -46,16 +46,16 @@ The bootstrap scripts run preflight checks (Node version, `node:sqlite`, Git ver
 **macOS / Linux:**
 
 ```sh
-git clone <repo-url> grovekeeper
-cd grovekeeper
+git clone <repo-url> branchdock
+cd branchdock
 ./scripts/install.sh --link
 ```
 
 **Windows (PowerShell):**
 
 ```powershell
-git clone <repo-url> grovekeeper
-cd grovekeeper
+git clone <repo-url> branchdock
+cd branchdock
 .\scripts\install.ps1 --link
 ```
 
@@ -70,8 +70,8 @@ Available setup flags:
 | Flag | Effect |
 | --- | --- |
 | `--check` | Run preflight environment checks only (no install or build) |
-| `--link` | Link `gk` and `gk-mcp` globally via `pnpm link --global` (requires pnpm's global bin dir on `PATH`) |
-| `--vsix` | Package the VS Code extension into `packages/vscode-extension/grovekeeper-0.1.0.vsix` |
+| `--link` | Link `bd` and `bd-mcp` globally via `pnpm link --global` (requires pnpm's global bin dir on `PATH`) |
+| `--vsix` | Package the VS Code extension into `packages/vscode-extension/branchdock-0.1.0.vsix` |
 | `--install-extension` | Package the `.vsix` and install it into VS Code via `code --install-extension` |
 
 > [!NOTE]
@@ -94,7 +94,7 @@ Available setup flags:
 
    *(If `pnpm` is already on your `PATH`, you can run `pnpm install` and `pnpm build` directly.)*
 
-3. **Make `gk` and `gk-mcp` available (choose one):**
+3. **Make `bd` and `bd-mcp` available (choose one):**
 
    - **Global link (if pnpm global bin is configured):**
 
@@ -106,20 +106,20 @@ Available setup flags:
    - **Direct Node invocation (no global install needed):**
 
      ```sh
-     node /absolute/path/to/grovekeeper/packages/cli/dist/index.js --help
-     node /absolute/path/to/grovekeeper/packages/mcp-server/dist/index.js
+     node /absolute/path/to/branchdock/packages/cli/dist/index.js --help
+     node /absolute/path/to/branchdock/packages/mcp-server/dist/index.js
      ```
 
 4. **Install the VS Code extension (optional):**
 
    ```sh
    node scripts/pnpm.mjs package:vsix
-   code --install-extension packages/vscode-extension/grovekeeper-0.1.0.vsix
+   code --install-extension packages/vscode-extension/branchdock-0.1.0.vsix
    ```
 
 ## Quick Start Walkthrough
 
-Run Grovekeeper inside any Git repository that uses worktrees:
+Run Branchdock inside any Git repository that uses worktrees:
 
 1. **Create a linked worktree for a feature or agent:**
 
@@ -127,53 +127,53 @@ Run Grovekeeper inside any Git repository that uses worktrees:
    git worktree add ../my-app-feature -b feature/auth
    ```
 
-2. **Optional — add `.grovekeeper.json` at the worktree root:**
+2. **Optional — add `.branchdock.json` at the worktree root:**
 
-   Zero-config works out of the box for Node.js projects (auto-discovering `dev`, `start`, `serve`, and `storybook` scripts). To customize ports, health checks, or service dependencies, copy [examples/grovekeeper.json](examples/grovekeeper.json) to `.grovekeeper.json`.
+   Zero-config works out of the box for Node.js projects (auto-discovering `dev`, `start`, `serve`, and `storybook` scripts). To customize ports, health checks, or service dependencies, copy [examples/branchdock.json](examples/branchdock.json) to `.branchdock.json`.
 
 3. **Discover worktrees and prepare + start services:**
 
    ```sh
-   gk discover
-   gk prepare-start --path ../my-app-feature
+   bd discover
+   bd prepare-start --path ../my-app-feature
    ```
 
 4. **Inspect status, ports, and logs:**
 
    ```sh
-   gk status --path ../my-app-feature
-   gk ports --path ../my-app-feature
-   gk logs --path ../my-app-feature --service frontend --tail 50
+   bd status --path ../my-app-feature
+   bd ports --path ../my-app-feature
+   bd logs --path ../my-app-feature --service frontend --tail 50
    ```
 
 5. **Stop services and clean up deleted worktrees:**
 
    ```sh
-   gk stop --all
+   bd stop --all
    git worktree remove ../my-app-feature
-   gk clean
+   bd clean
    ```
 
-## CLI (`gk`)
+## CLI (`bd`)
 
 ```text
-gk discover [--json]
-gk prepare [--path <path> | --all] [--force] [--json]
-gk start [--path <path> | --all] [--service <name>]... [--json]
-gk prepare-start [--path <path>] [--force] [--service <name>]... [--json]
-gk stop [--path <path> | --all] [--service <name>]... [--json]
-gk restart [--path <path>] [--service <name>]... [--json]
-gk status [--path <path> | --all] [--json]
-gk ports [--path <path>] [--json]
-gk logs [--path <path>] --service <name> [--tail <lines>] [--json]
-gk clean [--json]
+bd discover [--json]
+bd prepare [--path <path> | --all] [--force] [--json]
+bd start [--path <path> | --all] [--service <name>]... [--json]
+bd prepare-start [--path <path>] [--force] [--service <name>]... [--json]
+bd stop [--path <path> | --all] [--service <name>]... [--json]
+bd restart [--path <path>] [--service <name>]... [--json]
+bd status [--path <path> | --all] [--json]
+bd ports [--path <path>] [--json]
+bd logs [--path <path>] --service <name> [--tail <lines>] [--json]
+bd clean [--json]
 ```
 
 In `--json` mode, stdout emits exactly one JSON document while diagnostics go to stderr. See [docs/cli.md](docs/cli.md) for exit codes and JSON output envelopes.
 
-## MCP Server (`gk-mcp`)
+## MCP Server (`bd-mcp`)
 
-`gk-mcp` is a stdio Model Context Protocol server exposing eight tools:
+`bd-mcp` is a stdio Model Context Protocol server exposing eight tools:
 
 - `list_worktrees`
 - `prepare_worktree`
@@ -184,18 +184,18 @@ In `--json` mode, stdout emits exactly one JSON document while diagnostics go to
 - `get_worktree_ports`
 - `get_service_logs`
 
-`gk-mcp` refuses to start unless `GROVEKEEPER_ALLOWED_ROOTS` lists one or more absolute directory paths (separated by `:` on Linux/macOS or `;` on Windows). Every repository or worktree path passed to a tool must resolve inside those roots.
+`bd-mcp` refuses to start unless `BRANCHDOCK_ALLOWED_ROOTS` lists one or more absolute directory paths (separated by `:` on Linux/macOS or `;` on Windows). Every repository or worktree path passed to a tool must resolve inside those roots.
 
-Example `.mcp.json` (Claude Code) or `.cursor/mcp.json` (Cursor) when `gk-mcp` is on `PATH`:
+Example `.mcp.json` (Claude Code) or `.cursor/mcp.json` (Cursor) when `bd-mcp` is on `PATH`:
 
 ```json
 {
   "mcpServers": {
-    "grovekeeper": {
-      "command": "gk-mcp",
+    "branchdock": {
+      "command": "bd-mcp",
       "args": [],
       "env": {
-        "GROVEKEEPER_ALLOWED_ROOTS": "/absolute/path/to/repos"
+        "BRANCHDOCK_ALLOWED_ROOTS": "/absolute/path/to/repos"
       }
     }
   }
@@ -207,11 +207,11 @@ Or without a global link (use forward slashes in JSON paths on Windows):
 ```json
 {
   "mcpServers": {
-    "grovekeeper": {
+    "branchdock": {
       "command": "node",
-      "args": ["/absolute/path/to/grovekeeper/packages/mcp-server/dist/index.js"],
+      "args": ["/absolute/path/to/branchdock/packages/mcp-server/dist/index.js"],
       "env": {
-        "GROVEKEEPER_ALLOWED_ROOTS": "/absolute/path/to/repos"
+        "BRANCHDOCK_ALLOWED_ROOTS": "/absolute/path/to/repos"
       }
     }
   }
@@ -222,7 +222,7 @@ See [docs/mcp-configuration.md](docs/mcp-configuration.md) for Codex TOML config
 
 ## VS Code Extension
 
-The `grovekeeper` extension requires **VS Code `^1.121.0`** (Electron 37.2.3+ / Node 24+ for built-in `node:sqlite`) and shares state seamlessly with `gk` and `gk-mcp` via `<git-common-dir>/grovekeeper/state.db`.
+The `branchdock` extension requires **VS Code `^1.121.0`** (Electron 37.2.3+ / Node 24+ for built-in `node:sqlite`) and shares state seamlessly with `bd` and `bd-mcp` via `<git-common-dir>/branchdock/state.db`.
 
 ### Install the extension
 
@@ -243,24 +243,24 @@ The `grovekeeper` extension requires **VS Code `^1.121.0`** (Electron 37.2.3+ / 
 
   ```sh
   npm run package:vsix
-  code --install-extension packages/vscode-extension/grovekeeper-0.1.0.vsix --force
+  code --install-extension packages/vscode-extension/branchdock-0.1.0.vsix --force
   ```
 
-  Alternatively, in VS Code open **Extensions** (`Ctrl+Shift+X` / `Cmd+Shift+X`) → `...` → **Install from VSIX...** and choose `packages/vscode-extension/grovekeeper-0.1.0.vsix`.
+  Alternatively, in VS Code open **Extensions** (`Ctrl+Shift+X` / `Cmd+Shift+X`) → `...` → **Install from VSIX...** and choose `packages/vscode-extension/branchdock-0.1.0.vsix`.
 
 ### Features & usage
 
-Open any Git repository folder in VS Code and click **Grovekeeper** in the Activity Bar:
+Open any Git repository folder in VS Code and click **Branchdock** in the Activity Bar:
 
 - **Worktrees sidebar view:** Shows worktrees, preparation state, dependency strategy, services, allocated ports, and status badges.
-- **Dashboard panel:** Run **Grovekeeper: Open Dashboard** for worktree cards, allocated ports, clickable localhost URLs, live log streaming, and lifecycle actions (`Prepare`, `Prepare & Start`, `Start`, `Stop`, `Restart`, `Clean`).
+- **Dashboard panel:** Run **Branchdock: Open Dashboard** for worktree cards, allocated ports, clickable localhost URLs, live log streaming, and lifecycle actions (`Prepare`, `Prepare & Start`, `Start`, `Stop`, `Restart`, `Clean`).
 - **12 commands:** Discover Worktrees, Refresh Worktrees, Open Dashboard, Prepare Environment, Prepare & Start, Start All Services, Stop All Services, Restart Services, Show Ports, Open Application, Show Logs, and Clean Stale Environments.
 
-The extension bundles `@grovekeeper/core` into a single CommonJS entry point (`dist/extension.js`) with `vscode` external and no runtime `node_modules`. See [packages/vscode-extension/README.md](packages/vscode-extension/README.md) and [docs/vscode-extension.md](docs/vscode-extension.md).
+The extension bundles `@branchdock/core` into a single CommonJS entry point (`dist/extension.js`) with `vscode` external and no runtime `node_modules`. See [packages/vscode-extension/README.md](packages/vscode-extension/README.md) and [docs/vscode-extension.md](docs/vscode-extension.md).
 
-## Configuration (`.grovekeeper.json`)
+## Configuration (`.branchdock.json`)
 
-Add `.grovekeeper.json` at a worktree root (commit it to share across worktrees), or omit it for zero-config Node.js auto-discovery:
+Add `.branchdock.json` at a worktree root (commit it to share across worktrees), or omit it for zero-config Node.js auto-discovery:
 
 ```json
 {
@@ -293,11 +293,11 @@ Add `.grovekeeper.json` at a worktree root (commit it to share across worktrees)
 }
 ```
 
-Start from [examples/grovekeeper.json](examples/grovekeeper.json) and see [docs/configuration.md](docs/configuration.md) for the full Zod-validated schema.
+Start from [examples/branchdock.json](examples/branchdock.json) and see [docs/configuration.md](docs/configuration.md) for the full Zod-validated schema.
 
 ## Features
 
-- **Worktree discovery and shared state:** Discovers worktrees via `git worktree list --porcelain` with stable worktree IDs and stores shared state in `<git-common-dir>/grovekeeper/` (`state.db` in SQLite WAL mode, `locks/`, and `logs/`). No tracked repository files are modified for state.
+- **Worktree discovery and shared state:** Discovers worktrees via `git worktree list --porcelain` with stable worktree IDs and stores shared state in `<git-common-dir>/branchdock/` (`state.db` in SQLite WAL mode, `locks/`, and `logs/`). No tracked repository files are modified for state.
 - **Dependency preparation:** Supports `auto`, `symlink` (directory junctions on Windows), `cached-install`, and `install` strategies across `npm`, `pnpm`, and `yarn`, with lockfile fingerprinting.
 - **Environment management:** Copies configured `.env*` files from a reference worktree, writes a generated override file (default `.env.worktree.local`) excluded via `.git/info/exclude`, and keeps env values out of SQLite, events, and logs.
 - **Conflict-free port allocation:** Allocates ports across configurable ranges under inter-process locks and SQLite transactions, with OS bind checks and `EADDRINUSE` recovery.
@@ -306,19 +306,19 @@ Start from [examples/grovekeeper.json](examples/grovekeeper.json) and see [docs/
 
 ## Architecture
 
-`@grovekeeper/core` is a standalone TypeScript package with no VS Code dependency. The CLI (`gk`), MCP server (`gk-mcp`), and VS Code extension (`grovekeeper`) are thin clients that embed the engine and coordinate across processes through repository-scoped shared state in `<git-common-dir>/grovekeeper/`. See [docs/architecture.md](docs/architecture.md) for the full design.
+`@branchdock/core` is a standalone TypeScript package with no VS Code dependency. The CLI (`bd`), MCP server (`bd-mcp`), and VS Code extension (`branchdock`) are thin clients that embed the engine and coordinate across processes through repository-scoped shared state in `<git-common-dir>/branchdock/`. See [docs/architecture.md](docs/architecture.md) for the full design.
 
 ### System & Module Architecture
 
 ```mermaid
 flowchart TB
   subgraph Clients["Thin Clients (packages/)"]
-    CLI["gk CLI (packages/cli/src/program.ts)"]
-    MCP["gk-mcp Server (packages/mcp-server/src/tools.ts)"]
+    CLI["bd CLI (packages/cli/src/program.ts)"]
+    MCP["bd-mcp Server (packages/mcp-server/src/tools.ts)"]
     VSC["VS Code Extension (packages/vscode-extension/src/controller.ts)"]
   end
 
-  subgraph Core["@grovekeeper/core (packages/core/src/)"]
+  subgraph Core["@branchdock/core (packages/core/src/)"]
     Engine["CoreEngine (engine-impl.ts)"]
     WT["worktree/ (discovery, git)"]
     CFG["configuration/ (Zod schema, auto-discovery)"]
@@ -339,7 +339,7 @@ flowchart TB
     Engine --> EVT
   end
 
-  subgraph Shared["Repository Shared State ({git-common-dir}/grovekeeper/)"]
+  subgraph Shared["Repository Shared State ({git-common-dir}/branchdock/)"]
     DB["state.db (SQLite WAL)"]
     Locks["locks/ (state.lock, worktree-{id}.lock)"]
     Logs["logs/{worktree-id}/{service}.log"]
@@ -365,7 +365,7 @@ flowchart TD
   Start["Client calls prepareWorktree / startServices / prepareAndStart"] --> WLock["Acquire worktree-{id}.lock"]
   WLock --> GitDisc["listRegisteredWorktrees via git worktree list --porcelain"]
   GitDisc --> Upsert["Upsert worktrees in state.db & set preparing"]
-  Upsert --> LoadCfg["loadWorktreeConfig (.grovekeeper.json or defaults)"]
+  Upsert --> LoadCfg["loadWorktreeConfig (.branchdock.json or defaults)"]
   LoadCfg --> RefWT["Resolve referenceWorktree (default: primary worktree)"]
   RefWT --> Deps["prepareDependencies: auto selects symlink, cached-install, or install"]
   Deps --> EnvCopy["copyEnvironmentFiles & resolveServiceDefinitions"]
@@ -459,10 +459,10 @@ erDiagram
 
 | Package | Path | Role | Binary / Artifact |
 | --- | --- | --- | --- |
-| `@grovekeeper/core` | `packages/core` | Engine, schemas, state, orchestration | ESM + CJS library |
-| `@grovekeeper/cli` | `packages/cli` | Command-line interface | `gk` |
-| `@grovekeeper/mcp-server` | `packages/mcp-server` | Stdio MCP server | `gk-mcp` |
-| `grovekeeper` | `packages/vscode-extension` | VS Code tree view, dashboard, commands | `dist/extension.js` / `.vsix` |
+| `@branchdock/core` | `packages/core` | Engine, schemas, state, orchestration | ESM + CJS library |
+| `@branchdock/cli` | `packages/cli` | Command-line interface | `bd` |
+| `@branchdock/mcp-server` | `packages/mcp-server` | Stdio MCP server | `bd-mcp` |
+| `branchdock` | `packages/vscode-extension` | VS Code tree view, dashboard, commands | `dist/extension.js` / `.vsix` |
 
 Workspace scripts in [package.json](package.json) (see [docs/development.md](docs/development.md) for test layout and conventions):
 
@@ -470,7 +470,7 @@ Workspace scripts in [package.json](package.json) (see [docs/development.md](doc
 | --- | --- |
 | `npm run preflight` | Verify Node.js (`>=22.18.0`), `node:sqlite`, Git (`>=2.30`), and `pnpm` availability |
 | `npm run setup` | Run preflight checks, install dependencies, and build all packages |
-| `npm run link:bins` | Run setup and link `gk` / `gk-mcp` globally via `pnpm link --global` |
+| `npm run link:bins` | Run setup and link `bd` / `bd-mcp` globally via `pnpm link --global` |
 | `npm run install:vsix` | Run setup, package `.vsix`, and install it via `code --install-extension` |
 | `npm run typecheck` | Build Core declarations and run `tsc --noEmit` across all packages |
 | `npm run build` | Build Core, CLI, MCP server, and VS Code extension bundle |

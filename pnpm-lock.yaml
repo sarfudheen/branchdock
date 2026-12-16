@@ -200,7 +200,7 @@ importers:
 
   packages/cli:
     dependencies:
-      '@grovekeeper/core':
+      '@branchdock/core':
         specifier: workspace:*
         version: link:../core
       commander:
@@ -231,7 +231,7 @@ importers:
 
   packages/mcp-server:
     dependencies:
-      '@grovekeeper/core':
+      '@branchdock/core':
         specifier: workspace:*
         version: link:../core
       '@modelcontextprotocol/sdk':
@@ -243,7 +243,7 @@ importers:
 
   packages/vscode-extension:
     dependencies:
-      '@grovekeeper/core':
+      '@branchdock/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:

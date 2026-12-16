@@ -48,7 +48,7 @@ function service(
     portVariable: 'PORT',
     rangeKey: name,
     urls: ['http://localhost:4200'],
-    logFile: `/repo/.git/grovekeeper/logs/wt_1/${name}.log`,
+    logFile: `/repo/.git/branchdock/logs/wt_1/${name}.log`,
     startedAt: null,
     exitCode: null,
     lastError: null,

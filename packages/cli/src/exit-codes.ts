@@ -1,4 +1,4 @@
-import type { EngineErrorCode } from '@grovekeeper/core';
+import type { EngineErrorCode } from '@branchdock/core';
 
 /**
  * Stable process exit codes for the CLI. Scripts can rely on these values.

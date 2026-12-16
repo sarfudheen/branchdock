@@ -1,6 +1,6 @@
 # CLI
 
-Status: Phase 3 complete. The CLI is the package `@grovekeeper/cli` with the binary `gk`. It is a thin client: it parses arguments, calls `@grovekeeper/core`, formats output, and maps errors to exit codes. All business logic stays in the Core Engine.
+Status: Phase 3 complete. The CLI is the package `@branchdock/cli` with the binary `bd`. It is a thin client: it parses arguments, calls `@branchdock/core`, formats output, and maps errors to exit codes. All business logic stays in the Core Engine.
 
 ## 1. Build and run
 
@@ -10,21 +10,21 @@ corepack pnpm build
 node packages/cli/dist/index.js --help
 ```
 
-`pnpm build` builds the workspace packages, including the Core Engine (`packages/core/dist`) and the CLI (`packages/cli/dist`). Install the workspace to get the `gk` binary on `PATH`.
+`pnpm build` builds the workspace packages, including the Core Engine (`packages/core/dist`) and the CLI (`packages/cli/dist`). Install the workspace to get the `bd` binary on `PATH`.
 
 ## 2. Commands
 
 ```text
-gk discover [--json]
-gk prepare [--path <path> | --all] [--force] [--json]
-gk start [--path <path> | --all] [--service <name>]... [--json]
-gk prepare-start [--path <path>] [--force] [--service <name>]... [--json]
-gk stop [--path <path> | --all] [--service <name>]... [--json]
-gk restart [--path <path>] [--service <name>]... [--json]
-gk status [--path <path> | --all] [--json]
-gk ports [--path <path>] [--json]
-gk logs [--path <path>] --service <name> [--tail <lines>] [--json]
-gk clean [--json]
+bd discover [--json]
+bd prepare [--path <path> | --all] [--force] [--json]
+bd start [--path <path> | --all] [--service <name>]... [--json]
+bd prepare-start [--path <path>] [--force] [--service <name>]... [--json]
+bd stop [--path <path> | --all] [--service <name>]... [--json]
+bd restart [--path <path>] [--service <name>]... [--json]
+bd status [--path <path> | --all] [--json]
+bd ports [--path <path>] [--json]
+bd logs [--path <path>] --service <name> [--tail <lines>] [--json]
+bd clean [--json]
 ```
 
 | Command | Engine call | JSON `data` |
@@ -51,7 +51,7 @@ Options:
 | `--tail <lines>` | For `logs`: number of trailing lines to print. Positive integer. Default from the engine is 200. |
 | `--json` | Print one JSON document on stdout. Can be placed before or after the command name. Diagnostics go to stderr. |
 
-`start`, `prepare-start`, and `restart` start detached services. The CLI process exits while the services keep running. Later CLI calls share state through `<git-common-dir>/grovekeeper/state.db`.
+`start`, `prepare-start`, and `restart` start detached services. The CLI process exits while the services keep running. Later CLI calls share state through `<git-common-dir>/branchdock/state.db`.
 
 ## 3. JSON output contract
 
@@ -117,7 +117,7 @@ Bulk (`--all`) result: `data` is an array with one entry per worktree in discove
 
 Environment values, env file contents, and service `env` values never appear in CLI output.
 
-In human mode, errors go to stderr as `gk: [CODE] message`. Command-line usage errors go to stderr as `gk: message` and stdout is empty.
+In human mode, errors go to stderr as `bd: [CODE] message`. Command-line usage errors go to stderr as `bd: message` and stdout is empty.
 
 ## 4. Exit codes
 
@@ -146,22 +146,22 @@ Rules:
 
 ```sh
 # List worktrees of the repository that contains the current directory
-gk discover --json
+bd discover --json
 
 # Prepare a linked worktree and print the result as JSON
-gk prepare --path ../feature-auth --json
+bd prepare --path ../feature-auth --json
 
 # Prepare and start all services, then check status in another process
-gk prepare-start --path ../feature-auth
-gk status --path ../feature-auth --json
+bd prepare-start --path ../feature-auth
+bd status --path ../feature-auth --json
 
 # Start only frontend and its dependencies
-gk start --path ../feature-auth --service frontend --json
+bd start --path ../feature-auth --service frontend --json
 
 # Print the last 50 log lines of one service
-gk logs --path ../feature-auth --service frontend --tail 50
+bd logs --path ../feature-auth --service frontend --tail 50
 
 # Stop everything and remove state of deleted worktrees
-gk stop --all
-gk clean --json
+bd stop --all
+bd clean --json
 ```

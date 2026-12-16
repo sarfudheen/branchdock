@@ -18,13 +18,13 @@ describe('VS Code extension packaging', () => {
       contributes: { commands: unknown[] };
     };
 
-    expect(pkg.name).toBe('grovekeeper');
+    expect(pkg.name).toBe('branchdock');
     const versionParts = pkg.version.split('.');
     expect(versionParts).toHaveLength(3);
     expect(versionParts.every((part) => part.length > 0 && [...part].every((ch) => ch >= '0' && ch <= '9'))).toBe(true);
     expect(pkg.main).toBe('./dist/extension.js');
     expect(pkg.engines.vscode).toBe('^1.121.0');
-    expect(pkg.publisher).toBe('grovekeeper');
+    expect(pkg.publisher).toBe('branchdock');
     expect(pkg.icon).toBe('media/logo.png');
     expect(pkg.contributes.commands).toHaveLength(12);
   });
@@ -33,7 +33,7 @@ describe('VS Code extension packaging', () => {
     const bundle = await fs.readFile(path.join(packageDir, 'dist/extension.js'), 'utf8');
 
     expect(bundle).toContain('require("vscode")');
-    expect(bundle).not.toContain('require("@grovekeeper/core")');
+    expect(bundle).not.toContain('require("@branchdock/core")');
     expect(bundle).toContain('WorktreeEnvironmentEngine');
   });
 

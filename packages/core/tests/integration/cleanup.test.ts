@@ -97,7 +97,7 @@ describe('integration: cleanStaleWorktrees', () => {
       await waitFor(() => isPortBindable(port), 3000);
     }
 
-    const logDir = path.join(repo.mainPath, '.git', 'grovekeeper', 'logs', worktreeId);
+    const logDir = path.join(repo.mainPath, '.git', 'branchdock', 'logs', worktreeId);
     await expect(fs.access(logDir)).rejects.toThrow();
 
     const discovered = await engine.discoverWorktrees(repo.mainPath);
@@ -144,7 +144,7 @@ describe('integration: cleanStaleWorktrees', () => {
     await repo.git(['worktree', 'remove', '--force', agent]);
 
     const { DatabaseSync } = await import('node:sqlite');
-    const dbPath = path.join(repo.mainPath, '.git', 'grovekeeper', 'state.db');
+    const dbPath = path.join(repo.mainPath, '.git', 'branchdock', 'state.db');
     const db = new DatabaseSync(dbPath);
     try {
       db.exec('PRAGMA busy_timeout = 5000');

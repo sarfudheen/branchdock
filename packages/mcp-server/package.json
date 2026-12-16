@@ -1,11 +1,11 @@
 {
-  "name": "@grovekeeper/mcp-server",
+  "name": "@branchdock/mcp-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Model Context Protocol server (stdio) for the Grovekeeper.",
+  "description": "Model Context Protocol server (stdio) for Branchdock.",
   "type": "module",
   "bin": {
-    "gk-mcp": "./dist/index.js"
+    "bd-mcp": "./dist/index.js"
   },
   "scripts": {
     "build": "tsup src/index.ts --format esm --sourcemap --clean",
@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@grovekeeper/core": "workspace:*",
+    "@branchdock/core": "workspace:*",
     "zod": "^4.6.7"
   }
 }

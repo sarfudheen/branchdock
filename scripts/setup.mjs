@@ -34,14 +34,14 @@ function captureCommand(command, args) {
 }
 
 function printUsage() {
-  console.log(`Grovekeeper preflight & setup
+  console.log(`Branchdock preflight & setup
 
 Usage:
   node scripts/setup.mjs [options]
 
 Options:
   --check              Run pre-installation checks only (no install or build)
-  --link               Link gk and gk-mcp globally via pnpm link --global
+  --link               Link bd and bd-mcp globally via pnpm link --global
   --vsix               Package the VS Code extension (.vsix)
   --install-extension  Package and install the VS Code extension via "code" CLI
   -h, --help           Show this help message
@@ -131,7 +131,7 @@ function linkGlobals(runner) {
     return;
   }
 
-  console.log('\nLinking gk and gk-mcp globally...');
+  console.log('\nLinking bd and bd-mcp globally...');
   runCheckedPnpm(['link', '--global'], runner, path.join(repoRoot, 'packages/cli'));
   runCheckedPnpm(['link', '--global'], runner, path.join(repoRoot, 'packages/mcp-server'));
   console.log(`Linked binaries into ${binCheck.stdout.trim()}`);
@@ -195,7 +195,7 @@ async function main() {
     }
   }
 
-  console.log('\nGrovekeeper setup complete.');
+  console.log('\nBranchdock setup complete.');
   console.log(`CLI entry: node "${path.join(repoRoot, 'packages/cli/dist/index.js')}" --help`);
   console.log(`MCP entry: node "${path.join(repoRoot, 'packages/mcp-server/dist/index.js')}"`);
 }

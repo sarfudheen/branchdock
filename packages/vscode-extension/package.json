@@ -1,10 +1,10 @@
 {
-  "name": "grovekeeper",
-  "displayName": "Grovekeeper",
+  "name": "branchdock",
+  "displayName": "Branchdock",
   "description": "Manage isolated development environments for Git worktrees.",
   "version": "0.1.0",
   "private": true,
-  "publisher": "grovekeeper",
+  "publisher": "branchdock",
   "icon": "media/logo.png",
   "engines": {
     "vscode": "^1.121.0"
@@ -20,157 +20,157 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "grovekeeper",
-          "title": "Grovekeeper",
+          "id": "branchdock",
+          "title": "Branchdock",
           "icon": "media/icon.svg"
         }
       ]
     },
     "views": {
-      "grovekeeper": [
+      "branchdock": [
         {
-          "id": "grovekeeper.worktrees",
+          "id": "branchdock.worktrees",
           "name": "Worktrees"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "grovekeeper.worktrees",
-        "contents": "No worktrees found.\n[Discover Worktrees](command:grovekeeper.discover)"
+        "view": "branchdock.worktrees",
+        "contents": "No worktrees found.\n[Discover Worktrees](command:branchdock.discover)"
       }
     ],
     "commands": [
       {
-        "command": "grovekeeper.discover",
+        "command": "branchdock.discover",
         "title": "Discover Worktrees",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(cloud-download)"
       },
       {
-        "command": "grovekeeper.refresh",
+        "command": "branchdock.refresh",
         "title": "Refresh Worktrees",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(refresh)"
       },
       {
-        "command": "grovekeeper.openDashboard",
+        "command": "branchdock.openDashboard",
         "title": "Open Dashboard",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(open-preview)"
       },
       {
-        "command": "grovekeeper.prepare",
+        "command": "branchdock.prepare",
         "title": "Prepare Environment",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(gear)"
       },
       {
-        "command": "grovekeeper.prepareAndStart",
+        "command": "branchdock.prepareAndStart",
         "title": "Prepare & Start",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(rocket)"
       },
       {
-        "command": "grovekeeper.start",
+        "command": "branchdock.start",
         "title": "Start All Services",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(play)"
       },
       {
-        "command": "grovekeeper.stop",
+        "command": "branchdock.stop",
         "title": "Stop All Services",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(debug-stop)"
       },
       {
-        "command": "grovekeeper.restart",
+        "command": "branchdock.restart",
         "title": "Restart Services",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(sync)"
       },
       {
-        "command": "grovekeeper.showPorts",
+        "command": "branchdock.showPorts",
         "title": "Show Ports",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(list-unordered)"
       },
       {
-        "command": "grovekeeper.openApplication",
+        "command": "branchdock.openApplication",
         "title": "Open Application",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(link-external)"
       },
       {
-        "command": "grovekeeper.showLogs",
+        "command": "branchdock.showLogs",
         "title": "Show Logs",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(output)"
       },
       {
-        "command": "grovekeeper.clean",
+        "command": "branchdock.clean",
         "title": "Clean Stale Environments",
-        "category": "Grovekeeper",
+        "category": "Branchdock",
         "icon": "$(trash)"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "grovekeeper.discover",
-          "when": "view == grovekeeper.worktrees",
+          "command": "branchdock.discover",
+          "when": "view == branchdock.worktrees",
           "group": "navigation@1"
         },
         {
-          "command": "grovekeeper.refresh",
-          "when": "view == grovekeeper.worktrees",
+          "command": "branchdock.refresh",
+          "when": "view == branchdock.worktrees",
           "group": "navigation@2"
         },
         {
-          "command": "grovekeeper.openDashboard",
-          "when": "view == grovekeeper.worktrees",
+          "command": "branchdock.openDashboard",
+          "when": "view == branchdock.worktrees",
           "group": "navigation@3"
         }
       ],
       "view/item/context": [
         {
-          "command": "grovekeeper.prepare",
-          "when": "view == grovekeeper.worktrees && viewItem == worktree",
+          "command": "branchdock.prepare",
+          "when": "view == branchdock.worktrees && viewItem == worktree",
           "group": "inline@1"
         },
         {
-          "command": "grovekeeper.prepareAndStart",
-          "when": "view == grovekeeper.worktrees && viewItem == worktree",
+          "command": "branchdock.prepareAndStart",
+          "when": "view == branchdock.worktrees && viewItem == worktree",
           "group": "inline@2"
         },
         {
-          "command": "grovekeeper.start",
-          "when": "view == grovekeeper.worktrees && viewItem == worktree",
+          "command": "branchdock.start",
+          "when": "view == branchdock.worktrees && viewItem == worktree",
           "group": "inline@3"
         },
         {
-          "command": "grovekeeper.stop",
-          "when": "view == grovekeeper.worktrees && viewItem == worktree",
+          "command": "branchdock.stop",
+          "when": "view == branchdock.worktrees && viewItem == worktree",
           "group": "inline@4"
         },
         {
-          "command": "grovekeeper.restart",
-          "when": "view == grovekeeper.worktrees && viewItem == worktree",
+          "command": "branchdock.restart",
+          "when": "view == branchdock.worktrees && viewItem == worktree",
           "group": "1_lifecycle@1"
         },
         {
-          "command": "grovekeeper.showPorts",
-          "when": "view == grovekeeper.worktrees && viewItem == worktree",
+          "command": "branchdock.showPorts",
+          "when": "view == branchdock.worktrees && viewItem == worktree",
           "group": "1_lifecycle@2"
         },
         {
-          "command": "grovekeeper.openApplication",
-          "when": "view == grovekeeper.worktrees && viewItem == serviceWithUrl",
+          "command": "branchdock.openApplication",
+          "when": "view == branchdock.worktrees && viewItem == serviceWithUrl",
           "group": "inline@1"
         },
         {
-          "command": "grovekeeper.showLogs",
-          "when": "view == grovekeeper.worktrees && viewItem =~ /^service/",
+          "command": "branchdock.showLogs",
+          "when": "view == branchdock.worktrees && viewItem =~ /^service/",
           "group": "inline@2"
         }
       ]
@@ -182,7 +182,7 @@
     "package": "tsup && vsce package --no-dependencies --allow-missing-repository"
   },
   "dependencies": {
-    "@grovekeeper/core": "workspace:*"
+    "@branchdock/core": "workspace:*"
   },
   "devDependencies": {
     "@types/vscode": "~1.120.0",

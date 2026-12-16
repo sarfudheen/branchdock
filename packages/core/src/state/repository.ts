@@ -32,7 +32,7 @@ export interface OpenRepoContextOptions {
 
 /**
  * Opens the repository-scoped state store under
- * <git-common-dir>/grovekeeper/ and applies pending migrations under the
+ * <git-common-dir>/branchdock/ and applies pending migrations under the
  * state lock.
  */
 export async function openRepositoryContext(

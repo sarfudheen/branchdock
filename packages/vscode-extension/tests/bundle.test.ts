@@ -20,7 +20,7 @@ describe('built VS Code extension bundle', () => {
   it('loads as CommonJS with Core bundled and activates against a workspace', async () => {
     await fs.access(bundlePath);
     const source = await fs.readFile(bundlePath, 'utf8');
-    expect(source).not.toMatch(/require\(["']@grovekeeper\/core["']\)/);
+    expect(source).not.toMatch(/require\(["']@branchdock\/core["']\)/);
     expect(source).toMatch(/require\(["']vscode["']\)/);
 
     const repo = cleanup.trackRepo(await createTestRepo());
@@ -53,7 +53,7 @@ describe('built VS Code extension bundle', () => {
       expect(typeof loaded.activate).toBe('function');
       await loaded.activate?.({ subscriptions });
 
-      const view = stub.state.treeViews.find((item) => item.id === 'grovekeeper.worktrees');
+      const view = stub.state.treeViews.find((item) => item.id === 'branchdock.worktrees');
       if (view === undefined) {
         throw new Error('Bundled activation did not register the tree view.');
       }

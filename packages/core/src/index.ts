@@ -1,5 +1,5 @@
 /**
- * @grovekeeper/core public API.
+ * @branchdock/core public API.
  *
  * Phase 1 defines the contract only: domain types, the engine interface,
  * configuration schema, and state schema. The implementation is added in

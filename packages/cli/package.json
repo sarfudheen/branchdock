@@ -1,18 +1,18 @@
 {
-  "name": "@grovekeeper/cli",
+  "name": "@branchdock/cli",
   "version": "0.1.0",
   "private": true,
-  "description": "Command line interface (gk) for the Grovekeeper.",
+  "description": "Command line interface (bd) for Branchdock.",
   "type": "module",
   "bin": {
-    "gk": "./dist/index.js"
+    "bd": "./dist/index.js"
   },
   "scripts": {
     "build": "tsup src/index.ts --format esm --sourcemap --clean",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@grovekeeper/core": "workspace:*",
+    "@branchdock/core": "workspace:*",
     "commander": "^15.1.0"
   }
 }

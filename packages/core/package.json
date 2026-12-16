@@ -1,8 +1,8 @@
 {
-  "name": "@grovekeeper/core",
+  "name": "@branchdock/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Standalone core engine for the Grovekeeper.",
+  "description": "Standalone core engine for Branchdock.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

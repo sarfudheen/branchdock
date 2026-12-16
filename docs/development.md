@@ -40,7 +40,7 @@ The root scripts call `corepack pnpm`, so they also work when `pnpm` is not on `
 ```text
 .
 ├── packages/
-│   ├── core/                    @grovekeeper/core
+│   ├── core/                    @branchdock/core
 │   │   ├── src/
 │   │   │   ├── util/            async helpers, path helpers
 │   │   │   ├── worktree/        git.ts, discovery.ts, types.ts
@@ -60,7 +60,7 @@ The root scripts call `corepack pnpm`, so they also work when `pnpm` is not on `
 │   │   ├── tests/               Vitest unit tests and integration/ tests
 │   │   ├── package.json
 │   │   └── tsconfig.json
-│   ├── cli/                     @grovekeeper/cli, bin: gk
+│   ├── cli/                     @branchdock/cli, bin: bd
 │   │   ├── src/
 │   │   │   ├── index.ts         Entry point, SIGINT/SIGTERM handling
 │   │   │   ├── program.ts       Command definitions, actions, --all batching
@@ -70,15 +70,15 @@ The root scripts call `corepack pnpm`, so they also work when `pnpm` is not on `
 │   │   ├── tests/               Exit-code unit tests and end-to-end tests
 │   │   ├── package.json
 │   │   └── tsconfig.json
-│   ├── mcp-server/              @grovekeeper/mcp-server, bin: gk-mcp
+│   ├── mcp-server/              @branchdock/mcp-server, bin: bd-mcp
 │   │   ├── src/
 │   │   │   ├── index.ts         Entry point, startup allowlist check, stdio transport
 │   │   │   ├── tools.ts         Tool schemas and handlers, error results
-│   │   │   └── allowlist.ts     GROVEKEEPER_ALLOWED_ROOTS parsing and path checks
+│   │   │   └── allowlist.ts     BRANCHDOCK_ALLOWED_ROOTS parsing and path checks
 │   │   ├── tests/               Allowlist unit tests and stdio end-to-end tests
 │   │   ├── package.json
 │   │   └── tsconfig.json
-│   └── vscode-extension/        grovekeeper, extension host entry
+│   └── vscode-extension/        branchdock, extension host entry
 │       ├── src/
 │       │   ├── extension.ts     Entry point, command registration, VS Code host adapter
 │       │   ├── controller.ts    Thin engine coordinator, dashboard messages, log polling
@@ -93,7 +93,7 @@ The root scripts call `corepack pnpm`, so they also work when `pnpm` is not on `
 │       ├── package.json
 │       └── tsconfig.json
 ├── examples/
-│   └── grovekeeper.json
+│   └── branchdock.json
 ├── docs/
 │   ├── architecture.md
 │   ├── cli.md
@@ -162,7 +162,7 @@ CLI tests (under `packages/cli/tests/`):
 MCP server tests (under `packages/mcp-server/tests/`):
 
 - `allowlist.test.ts`: unset/empty/relative/missing/non-directory root rejection, multiple roots with trimming and canonicalization, inside-root paths, sibling-prefix rejection, traversal, symlink escape, and missing-path error codes.
-- `e2e/mcp.test.ts`: spawns the built server (`packages/mcp-server/dist/index.js`) and connects with the official MCP client over stdio. Covers startup refusal without `GROVEKEEPER_ALLOWED_ROOTS`, `tools/list` (eight tools with descriptions and object schemas), allowlist rejection (`PATH_NOT_ALLOWED`) for outside, traversal, and symlink-escape paths, engine error mapping (`NOT_A_GIT_REPOSITORY`, `WORKTREE_NOT_PREPARED`, `SERVICE_NOT_FOUND`), input validation, and the full tool lifecycle: prepare, ports, status, start with dependency expansion, detached HTTP service check, log tail, dependent stop, and `prepare_and_start_worktree`.
+- `e2e/mcp.test.ts`: spawns the built server (`packages/mcp-server/dist/index.js`) and connects with the official MCP client over stdio. Covers startup refusal without `BRANCHDOCK_ALLOWED_ROOTS`, `tools/list` (eight tools with descriptions and object schemas), allowlist rejection (`PATH_NOT_ALLOWED`) for outside, traversal, and symlink-escape paths, engine error mapping (`NOT_A_GIT_REPOSITORY`, `WORKTREE_NOT_PREPARED`, `SERVICE_NOT_FOUND`), input validation, and the full tool lifecycle: prepare, ports, status, start with dependency expansion, detached HTTP service check, log tail, dependent stop, and `prepare_and_start_worktree`.
 
 VS Code extension tests (under `packages/vscode-extension/tests/`):
 
@@ -182,23 +182,23 @@ Phase 1:
 
 - `corepack pnpm install` (pnpm 12.29.0) — completed, lockfile written.
 - `tsc --noEmit` in all four packages — passed.
-- Zod schema parse of `examples/grovekeeper.json` and rejection checks for invalid configs — passed.
+- Zod schema parse of `examples/branchdock.json` and rejection checks for invalid configs — passed.
 - SQLite DDL and migration 1 applied to an in-memory `node:sqlite` database, with foreign-key cascade and unique-port constraint checks — passed.
 
 Phase 2:
 
-- `corepack pnpm --filter @grovekeeper/core typecheck` — passed.
+- `corepack pnpm --filter @branchdock/core typecheck` — passed.
 - `corepack pnpm exec vitest run` — unit and integration test suites passed (see section 7 for coverage).
 
 Phase 3:
 
-- `corepack pnpm --filter @grovekeeper/core build` and `corepack pnpm --filter @grovekeeper/cli build` — passed.
+- `corepack pnpm --filter @branchdock/core build` and `corepack pnpm --filter @branchdock/cli build` — passed.
 - `corepack pnpm -r --if-present typecheck` — passed in all packages.
 - `corepack pnpm exec vitest run` — Core unit/integration suites and CLI unit/end-to-end suites passed (see section 7 for coverage).
 
 Phase 4:
 
-- `corepack pnpm --filter @grovekeeper/mcp-server build` — passed.
+- `corepack pnpm --filter @branchdock/mcp-server build` — passed.
 - `corepack pnpm -r --if-present typecheck` — passed in all packages.
 - `corepack pnpm exec vitest run` — Core, CLI, and MCP server suites passed (see section 7 for coverage).
 

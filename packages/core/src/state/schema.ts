@@ -1,6 +1,6 @@
 /**
  * SQLite schema and migration plan for the shared state store at
- * <git-common-dir>/grovekeeper/state.db.
+ * <git-common-dir>/branchdock/state.db.
  *
  * Conventions:
  * - All timestamps are ISO-8601 UTC strings.
@@ -10,7 +10,7 @@
  * - No table stores env file contents, env variable values, or secrets.
  */
 
-export const STATE_DIRECTORY_NAME = 'grovekeeper';
+export const STATE_DIRECTORY_NAME = 'branchdock';
 export const STATE_DB_FILENAME = 'state.db';
 export const LOCKS_DIRECTORY_NAME = 'locks';
 export const LOGS_DIRECTORY_NAME = 'logs';

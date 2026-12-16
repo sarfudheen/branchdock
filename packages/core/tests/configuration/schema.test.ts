@@ -7,7 +7,7 @@ import {
   worktreeManagerConfigSchema,
 } from '../../src/index.js';
 
-const examplePath = fileURLToPath(new URL('../../../../examples/grovekeeper.json', import.meta.url));
+const examplePath = fileURLToPath(new URL('../../../../examples/branchdock.json', import.meta.url));
 
 describe('worktreeManagerConfigSchema', () => {
   it('applies documented defaults for an empty config', () => {
@@ -130,7 +130,7 @@ describe('worktreeManagerConfigSchema', () => {
     expect(result.success).toBe(false);
     if (!result.success) {
       const formatted = formatConfigError(result.error);
-      expect(formatted).toContain('Invalid .grovekeeper.json:');
+      expect(formatted).toContain('Invalid .branchdock.json:');
       expect(formatted).toContain('services.0.portRange');
       expect(formatted).toContain('Unknown port range "nope"');
     }

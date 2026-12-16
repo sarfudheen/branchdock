@@ -1,4 +1,4 @@
-import type { Logger, LogFields } from '@grovekeeper/core';
+import type { Logger, LogFields } from '@branchdock/core';
 
 export interface OutputSink {
   appendLine(line: string): void;

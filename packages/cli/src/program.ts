@@ -11,7 +11,7 @@ import type {
   ServiceResult,
   WorktreeEnvironmentEngine,
   WorktreeEnvironmentStatus,
-} from '@grovekeeper/core';
+} from '@branchdock/core';
 import { EXIT_CODES, exitCodeForErrorCode } from './exit-codes.js';
 import {
   formatCleanup,
@@ -111,7 +111,7 @@ function emitCommandFailure(state: ActionState, command: string, json: boolean, 
   if (json) {
     writeJsonEnvelope({ ok: false, command, error: document });
   } else {
-    process.stderr.write(`gk: [${document.code}] ${document.message}\n`);
+    process.stderr.write(`bd: [${document.code}] ${document.message}\n`);
   }
   state.exitCode = exitCode;
 }
@@ -132,7 +132,7 @@ async function withCommand<T>(
         writeHumanBlock(output.human);
       }
       for (const line of output.stderr ?? []) {
-        process.stderr.write(`gk: ${line}\n`);
+        process.stderr.write(`bd: ${line}\n`);
       }
     }
     state.exitCode = output.exitCode ?? (ok ? EXIT_CODES.success : EXIT_CODES.unexpected);
@@ -195,7 +195,7 @@ async function withBulkCommand<T>(
         writeHumanBlock('No worktrees to process.');
       }
       for (const line of stderrLines) {
-        process.stderr.write(`gk: ${line}\n`);
+        process.stderr.write(`bd: ${line}\n`);
       }
     }
     state.exitCode = ok ? EXIT_CODES.success : (failedExitCode ?? EXIT_CODES.unexpected);
@@ -227,7 +227,7 @@ function serviceOutput(results: ServiceResult[]): CommandOutput<ServiceResult[]>
 
 function guessCommandName(argv: readonly string[]): string {
   const token = argv.find((item) => !item.startsWith('-'));
-  return token ?? 'gk';
+  return token ?? 'bd';
 }
 
 function normalizeUsageMessage(message: string): string {
@@ -249,7 +249,7 @@ function writeUsageError(
     });
   } else {
     const hint = humanHint === undefined ? '' : ` ${humanHint}`;
-    process.stderr.write(`gk: ${message}${hint}\n`);
+    process.stderr.write(`bd: ${message}${hint}\n`);
   }
   return EXIT_CODES.usage;
 }
@@ -257,7 +257,7 @@ function writeUsageError(
 function buildProgram(runtime: ProgramRuntime, state: ActionState): Command {
   const program = new Command();
   program
-    .name('gk')
+    .name('bd')
     .description('Manage isolated development environments for Git worktrees.')
     .version('0.1.0')
     .option('--json', 'Print machine-readable JSON on stdout')
@@ -498,9 +498,9 @@ export async function runCli(argv: readonly string[], runtime: ProgramRuntime): 
   if (!wantsHelpOrVersion && !hasCommandToken) {
     return writeUsageError(
       jsonHint,
-      'gk',
+      'bd',
       'no command specified',
-      'Run "gk --help".',
+      'Run "bd --help".',
     );
   }
   const program = buildProgram(runtime, state);
@@ -524,7 +524,7 @@ export async function runCli(argv: readonly string[], runtime: ProgramRuntime): 
     if (jsonHint) {
       writeJsonEnvelope({ ok: false, command: guessCommandName(argv), error: document });
     } else {
-      process.stderr.write(`gk: [${document.code}] ${document.message}\n`);
+      process.stderr.write(`bd: [${document.code}] ${document.message}\n`);
     }
     return exitCode;
   }

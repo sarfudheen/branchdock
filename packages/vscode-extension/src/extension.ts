@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { createEventBus, createWorktreeEnvironmentEngine } from '@grovekeeper/core';
+import { createEventBus, createWorktreeEnvironmentEngine } from '@branchdock/core';
 import {
   WorktreeController,
   type ControllerHost,
@@ -26,7 +26,7 @@ async function pickQuick(
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const output = vscode.window.createOutputChannel('Grovekeeper');
+  const output = vscode.window.createOutputChannel('Branchdock');
   const events = createEventBus();
   const engine = createWorktreeEnvironmentEngine({
     logger: createOutputLogger(output),
@@ -86,7 +86,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const controller = new WorktreeController(engine, host, { events });
   treeProvider = new WorktreeTreeProvider(controller);
   dashboard = new DashboardPanel(controller);
-  const treeView = vscode.window.createTreeView('grovekeeper.worktrees', {
+  const treeView = vscode.window.createTreeView('branchdock.worktrees', {
     treeDataProvider: treeProvider,
     showCollapseAll: true,
   });
@@ -105,27 +105,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
 
   const commandHandlers: [string, (...args: unknown[]) => unknown][] = [
-    ['grovekeeper.discover', () => controller.discover()],
-    ['grovekeeper.refresh', () => controller.discover()],
-    ['grovekeeper.openDashboard', () => openDashboard()],
-    ['grovekeeper.prepare', (arg) => controller.runPrepare(commandTarget(arg).worktreePath)],
+    ['branchdock.discover', () => controller.discover()],
+    ['branchdock.refresh', () => controller.discover()],
+    ['branchdock.openDashboard', () => openDashboard()],
+    ['branchdock.prepare', (arg) => controller.runPrepare(commandTarget(arg).worktreePath)],
     [
-      'grovekeeper.prepareAndStart',
+      'branchdock.prepareAndStart',
       (arg) => controller.runPrepareAndStart(commandTarget(arg).worktreePath),
     ],
-    ['grovekeeper.start', (arg) => controller.runStart(commandTarget(arg).worktreePath)],
-    ['grovekeeper.stop', (arg) => controller.runStop(commandTarget(arg).worktreePath)],
-    ['grovekeeper.restart', (arg) => controller.runRestart(commandTarget(arg).worktreePath)],
-    ['grovekeeper.showPorts', (arg) => controller.runShowPorts(commandTarget(arg).worktreePath)],
+    ['branchdock.start', (arg) => controller.runStart(commandTarget(arg).worktreePath)],
+    ['branchdock.stop', (arg) => controller.runStop(commandTarget(arg).worktreePath)],
+    ['branchdock.restart', (arg) => controller.runRestart(commandTarget(arg).worktreePath)],
+    ['branchdock.showPorts', (arg) => controller.runShowPorts(commandTarget(arg).worktreePath)],
     [
-      'grovekeeper.openApplication',
+      'branchdock.openApplication',
       (arg) => {
         const target = commandTarget(arg);
         return controller.runOpenApplication(target.worktreePath, target.serviceName);
       },
     ],
-    ['grovekeeper.showLogs', (arg) => showLogs(commandTarget(arg))],
-    ['grovekeeper.clean', () => controller.cleanStale()],
+    ['branchdock.showLogs', (arg) => showLogs(commandTarget(arg))],
+    ['branchdock.clean', () => controller.cleanStale()],
   ];
 
   const disposables: vscode.Disposable[] = [

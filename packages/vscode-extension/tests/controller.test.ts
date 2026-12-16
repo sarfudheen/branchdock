@@ -355,6 +355,6 @@ describe('VS Code extension controller', () => {
     expect(view?.services.map((service) => service.name).sort()).toEqual(
       status.services.map((service) => service.name).sort(),
     );
-    expect(JSON.stringify(fake.dashboard)).not.toContain('GROVEKEEPER_WEB_PORT');
+    expect(JSON.stringify(fake.dashboard)).not.toContain('BRANCHDOCK_WEB_PORT');
   }, 60_000);
 });

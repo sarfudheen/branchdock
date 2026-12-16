@@ -1,5 +1,5 @@
 {
-  "name": "grovekeeper",
+  "name": "branchdock",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
     "setup": "node scripts/setup.mjs",
     "link:bins": "node scripts/setup.mjs --link",
     "install:vsix": "node scripts/setup.mjs --install-extension",
-    "typecheck": "node scripts/pnpm.mjs --filter @grovekeeper/core build && node scripts/pnpm.mjs -r --if-present typecheck",
+    "typecheck": "node scripts/pnpm.mjs --filter @branchdock/core build && node scripts/pnpm.mjs -r --if-present typecheck",
     "build": "node scripts/pnpm.mjs -r --if-present build",
     "test": "vitest run",
     "test:watch": "vitest",

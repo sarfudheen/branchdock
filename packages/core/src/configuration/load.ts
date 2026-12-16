@@ -8,7 +8,7 @@ import {
   type WorktreeManagerConfig,
 } from './schema.js';
 
-export const CONFIG_FILENAME = '.grovekeeper.json';
+export const CONFIG_FILENAME = '.branchdock.json';
 
 export interface LoadedWorktreeConfig {
   config: WorktreeManagerConfig;
@@ -16,7 +16,7 @@ export interface LoadedWorktreeConfig {
   filePath: string | null;
 }
 
-/** Loads and validates .grovekeeper.json from the worktree root. */
+/** Loads and validates .branchdock.json from the worktree root. */
 export async function loadWorktreeConfig(worktreePath: string): Promise<LoadedWorktreeConfig> {
   const filePath = path.join(worktreePath, CONFIG_FILENAME);
   let text: string;

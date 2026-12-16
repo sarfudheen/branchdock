@@ -32,7 +32,7 @@ const port = Number(
   0,
 );
 const host = '127.0.0.1';
-const name = process.env.GROVEKEEPER_SERVICE_NAME ?? 'service';
+const name = process.env.BRANCHDOCK_SERVICE_NAME ?? 'service';
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
@@ -142,8 +142,8 @@ export async function createTestRepo(): Promise<TestRepo> {
 }
 
 export async function writeCommitConfig(repo: TestRepo, config: unknown): Promise<void> {
-  await repo.writeFile('.grovekeeper.json', `${JSON.stringify(config, null, 2)}\n`);
-  await repo.commitAll('add grovekeeper config');
+  await repo.writeFile('.branchdock.json', `${JSON.stringify(config, null, 2)}\n`);
+  await repo.commitAll('add branchdock config');
 }
 
 export async function createMainNodeModules(repo: TestRepo): Promise<void> {
@@ -228,7 +228,7 @@ export async function markMainVerified(repo: TestRepo, engine: WorktreeEnvironme
   const commonDir = await commonDirOf(repo);
   const detection = await detectPackageManager(repo.mainPath, 'auto');
   const fingerprint = await computeDependencyFingerprint(repo.mainPath, detection);
-  const driver = await openNodeSqliteDriver(path.join(commonDir, 'grovekeeper', 'state.db'), {
+  const driver = await openNodeSqliteDriver(path.join(commonDir, 'branchdock', 'state.db'), {
     pragmas: STATE_PRAGMAS,
   });
   try {
@@ -253,5 +253,5 @@ export async function markMainVerified(repo: TestRepo, engine: WorktreeEnvironme
 }
 
 export async function stateDbPath(repo: TestRepo): Promise<string> {
-  return path.join(await commonDirOf(repo), 'grovekeeper', 'state.db');
+  return path.join(await commonDirOf(repo), 'branchdock', 'state.db');
 }

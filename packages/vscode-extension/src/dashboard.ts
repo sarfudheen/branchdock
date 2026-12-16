@@ -17,7 +17,7 @@ export class DashboardPanel implements vscode.Disposable {
       return;
     }
     const panel = vscode.window.createWebviewPanel(
-      'grovekeeper.dashboard',
+      'branchdock.dashboard',
       'Worktree Dashboard',
       vscode.ViewColumn.One,
       {

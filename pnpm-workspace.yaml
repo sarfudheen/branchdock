@@ -2,6 +2,7 @@ packages:
   - packages/*
 
 # pnpm 12 requires explicit approval for dependency lifecycle scripts.
-# esbuild needs its postinstall step to select the platform binary.
+# esbuild and @vscode/vsce-sign need postinstall steps for platform binaries.
 allowBuilds:
   esbuild: true
+  '@vscode/vsce-sign': true

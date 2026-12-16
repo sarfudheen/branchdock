@@ -178,7 +178,7 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "package": "tsup && corepack pnpm exec vsce package --no-dependencies --allow-missing-repository"
+    "package": "tsup && vsce package --no-dependencies --allow-missing-repository"
   },
   "dependencies": {
     "@grovekeeper/core": "workspace:*"

@@ -9,12 +9,16 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "typecheck": "corepack pnpm --filter @grovekeeper/core build && corepack pnpm -r --if-present typecheck",
-    "build": "corepack pnpm -r --if-present build",
+    "preflight": "node scripts/setup.mjs --check",
+    "setup": "node scripts/setup.mjs",
+    "link:bins": "node scripts/setup.mjs --link",
+    "install:vsix": "node scripts/setup.mjs --install-extension",
+    "typecheck": "node scripts/pnpm.mjs --filter @grovekeeper/core build && node scripts/pnpm.mjs -r --if-present typecheck",
+    "build": "node scripts/pnpm.mjs -r --if-present build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "package:vsix": "corepack pnpm --filter ./packages/vscode-extension package",
-    "validate": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm package:vsix"
+    "package:vsix": "node scripts/pnpm.mjs --filter ./packages/vscode-extension package",
+    "validate": "node scripts/pnpm.mjs typecheck && node scripts/pnpm.mjs test && node scripts/pnpm.mjs package:vsix"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",

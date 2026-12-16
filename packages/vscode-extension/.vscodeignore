@@ -1,0 +1,17 @@
+# Include only the runtime bundle and assets.
+*
+!dist/
+!dist/extension.js
+!dist/extension.js.map
+!media/
+!media/icon.svg
+!package.json
+!README.md
+!CHANGELOG.md
+# Never ship source or tests.
+src/
+tests/
+node_modules/
+tsconfig.json
+tsup.config.ts
+*.tsbuildinfo

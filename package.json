@@ -1,0 +1,25 @@
+{
+  "name": "worktree-environment-manager",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Unified development environment orchestrator for Git worktrees and AI coding agents.",
+  "packageManager": "pnpm@12.29.0",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "typecheck": "corepack pnpm --filter @worktree-manager/core build && corepack pnpm -r --if-present typecheck",
+    "build": "corepack pnpm -r --if-present build",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "package:vsix": "corepack pnpm --filter ./packages/vscode-extension package",
+    "validate": "corepack pnpm typecheck && corepack pnpm test && corepack pnpm package:vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "tsup": "^9.0.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

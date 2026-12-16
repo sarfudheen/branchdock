@@ -1,0 +1,37 @@
+{
+  "referenceWorktree": "../main",
+  "packageManager": "auto",
+  "dependencyStrategy": "auto",
+  "maxConcurrentServices": 12,
+  "environment": {
+    "copy": [".env", ".env.local", ".env.development"],
+    "exclude": [".env.production"],
+    "overwrite": false,
+    "generatedEnvFile": ".env.worktree.local"
+  },
+  "ports": {
+    "strategy": "incremental",
+    "ranges": {
+      "frontend": [4200, 4299],
+      "backend": [3000, 3099],
+      "debug": [9229, 9329]
+    }
+  },
+  "services": [
+    {
+      "name": "frontend",
+      "directory": "frontend",
+      "command": "npm run start -- --port ${PORT}",
+      "portVariable": "PORT",
+      "dependsOn": ["backend"],
+      "healthCheck": { "type": "http", "path": "/", "timeoutMs": 30000 }
+    },
+    {
+      "name": "backend",
+      "directory": "backend",
+      "command": "npm run dev",
+      "portVariable": "PORT",
+      "healthCheck": { "type": "http", "path": "/health", "timeoutMs": 20000 }
+    }
+  ]
+}

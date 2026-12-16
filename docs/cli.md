@@ -1,6 +1,6 @@
 # CLI
 
-Status: Phase 3 complete. The CLI is the package `@worktree-manager/cli` with the binary `gk`. It is a thin client: it parses arguments, calls `@worktree-manager/core`, formats output, and maps errors to exit codes. All business logic stays in the Core Engine.
+Status: Phase 3 complete. The CLI is the package `@grovekeeper/cli` with the binary `gk`. It is a thin client: it parses arguments, calls `@grovekeeper/core`, formats output, and maps errors to exit codes. All business logic stays in the Core Engine.
 
 ## 1. Build and run
 
@@ -51,7 +51,7 @@ Options:
 | `--tail <lines>` | For `logs`: number of trailing lines to print. Positive integer. Default from the engine is 200. |
 | `--json` | Print one JSON document on stdout. Can be placed before or after the command name. Diagnostics go to stderr. |
 
-`start`, `prepare-start`, and `restart` start detached services. The CLI process exits while the services keep running. Later CLI calls share state through `<git-common-dir>/worktree-manager/state.db`.
+`start`, `prepare-start`, and `restart` start detached services. The CLI process exits while the services keep running. Later CLI calls share state through `<git-common-dir>/grovekeeper/state.db`.
 
 ## 3. JSON output contract
 

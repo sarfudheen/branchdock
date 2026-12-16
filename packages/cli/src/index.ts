@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { createWorktreeEnvironmentEngine } from '@worktree-manager/core';
+import { createWorktreeEnvironmentEngine } from '@grovekeeper/core';
 import { runCli } from './program.js';
 
 async function main(): Promise<void> {

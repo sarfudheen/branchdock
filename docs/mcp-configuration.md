@@ -1,6 +1,6 @@
 # MCP server and client configuration
 
-Status: Phase 4 complete. The MCP server is the package `@worktree-manager/mcp-server` with the binary `gk-mcp`. It is a thin client: it validates input with Zod, enforces the repository allowlist, and delegates every operation to `@worktree-manager/core`. It uses the official `@modelcontextprotocol/sdk` over stdio. Stdout is used only for the MCP protocol; diagnostics go to stderr.
+Status: Phase 4 complete. The MCP server is the package `@grovekeeper/mcp-server` with the binary `gk-mcp`. It is a thin client: it validates input with Zod, enforces the repository allowlist, and delegates every operation to `@grovekeeper/core`. It uses the official `@modelcontextprotocol/sdk` over stdio. Stdout is used only for the MCP protocol; diagnostics go to stderr.
 
 ## Tools
 
@@ -38,7 +38,7 @@ Engine and allowlist failures return a tool error result (`isError: true`) with 
 
 ## Repository allowlist
 
-The server reads `WORKTREE_MANAGER_ALLOWED_ROOTS`, a list of absolute directory paths separated by the platform path delimiter (`:` on Linux/macOS, `;` on Windows). Every repository or worktree path passed to a tool must resolve inside one of those roots.
+The server reads `GROVEKEEPER_ALLOWED_ROOTS`, a list of absolute directory paths separated by the platform path delimiter (`:` on Linux/macOS, `;` on Windows). Every repository or worktree path passed to a tool must resolve inside one of those roots.
 
 - Unset or empty values, relative paths, missing directories, and non-directory paths make the server exit with status 1 and an error on stderr before it accepts any request.
 - Roots are canonicalized with `realpath` at startup. Each tool path is resolved to its canonical path (including symlinks) before the containment check, so a symlink inside an allowed root cannot reach a target outside the roots.
@@ -47,12 +47,12 @@ The server reads `WORKTREE_MANAGER_ALLOWED_ROOTS`, a list of absolute directory 
 Example:
 
 ```text
-WORKTREE_MANAGER_ALLOWED_ROOTS=/home/dev/code:/home/dev/worktrees
+GROVEKEEPER_ALLOWED_ROOTS=/home/dev/code:/home/dev/worktrees
 ```
 
 ## Build first
 
-The snippets assume the workspace is built (`pnpm build`) and either `gk-mcp` is on `PATH`, or the server is started with `node /absolute/path/to/worktree-manager/packages/mcp-server/dist/index.js`.
+The snippets assume the workspace is built (`pnpm build`) and either `gk-mcp` is on `PATH`, or the server is started with `node /absolute/path/to/grovekeeper/packages/mcp-server/dist/index.js`.
 
 ## Claude Code
 
@@ -61,11 +61,11 @@ Project file `.mcp.json` in the repository root:
 ```json
 {
   "mcpServers": {
-    "worktree-manager": {
+    "grovekeeper": {
       "command": "gk-mcp",
       "args": [],
       "env": {
-        "WORKTREE_MANAGER_ALLOWED_ROOTS": "/absolute/path/to/repos"
+        "GROVEKEEPER_ALLOWED_ROOTS": "/absolute/path/to/repos"
       }
     }
   }
@@ -75,8 +75,8 @@ Project file `.mcp.json` in the repository root:
 Or add it from the terminal:
 
 ```sh
-claude mcp add worktree-manager \
-  --env WORKTREE_MANAGER_ALLOWED_ROOTS=/absolute/path/to/repos \
+claude mcp add grovekeeper \
+  --env GROVEKEEPER_ALLOWED_ROOTS=/absolute/path/to/repos \
   -- gk-mcp
 ```
 
@@ -87,11 +87,11 @@ Project file `.cursor/mcp.json` (or global `~/.cursor/mcp.json`):
 ```json
 {
   "mcpServers": {
-    "worktree-manager": {
+    "grovekeeper": {
       "command": "gk-mcp",
       "args": [],
       "env": {
-        "WORKTREE_MANAGER_ALLOWED_ROOTS": "/absolute/path/to/repos"
+        "GROVEKEEPER_ALLOWED_ROOTS": "/absolute/path/to/repos"
       }
     }
   }
@@ -103,10 +103,10 @@ Project file `.cursor/mcp.json` (or global `~/.cursor/mcp.json`):
 Global file `~/.codex/config.toml`:
 
 ```toml
-[mcp_servers.worktree-manager]
+[mcp_servers.grovekeeper]
 command = "gk-mcp"
 args = []
-env = { WORKTREE_MANAGER_ALLOWED_ROOTS = "/absolute/path/to/repos" }
+env = { GROVEKEEPER_ALLOWED_ROOTS = "/absolute/path/to/repos" }
 ```
 
 ## Running from a source checkout without a global install
@@ -116,9 +116,9 @@ Replace `command` and `args` with:
 ```json
 {
   "command": "node",
-  "args": ["/absolute/path/to/worktree-manager/packages/mcp-server/dist/index.js"],
+  "args": ["/absolute/path/to/grovekeeper/packages/mcp-server/dist/index.js"],
   "env": {
-    "WORKTREE_MANAGER_ALLOWED_ROOTS": "/absolute/path/to/repos"
+    "GROVEKEEPER_ALLOWED_ROOTS": "/absolute/path/to/repos"
   }
 }
 ```

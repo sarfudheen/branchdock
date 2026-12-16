@@ -4,10 +4,10 @@ Status: Phase 6 complete (Core Engine, thin CLI with stable exit codes and JSON 
 
 ## 1. Design rules
 
-1. **One engine.** `@worktree-manager/core` owns all orchestration, state, and business logic.
+1. **One engine.** `@grovekeeper/core` owns all orchestration, state, and business logic.
 2. **Thin clients.** The CLI, MCP server, and VS Code extension only parse input, call the engine, and format output.
 3. **No VS Code dependency in core.** Core runs on plain Node.js and never imports `vscode`.
-4. **Repository-scoped shared state.** State and logs live in `<git-common-dir>/worktree-manager/`. No tracked file is modified for state.
+4. **Repository-scoped shared state.** State and logs live in `<git-common-dir>/grovekeeper/`. No tracked file is modified for state.
 5. **Idempotent and safe under concurrency.** Every operation can run again, can be cancelled with an `AbortSignal`, and can run at the same time from several processes.
 6. **Secret-safe by construction.** Env values, service `env` values, and secrets never go into SQLite, event payloads, or engine logs.
 7. **No daemon.** Phase 1–7 uses embedded mode. The engine can be embedded in each client and coordinates through SQLite, lock files, and log files.
@@ -24,14 +24,14 @@ Status: Phase 6 complete (Core Engine, thin CLI with stable exit codes and JSON 
           └─────────┬─────────┘
                     ▼
 ┌─────────────────────────────────────────────────────────┐
-│              @worktree-manager/core                     │
+│              @grovekeeper/core                     │
 │                                                         │
 │  Worktree     Configuration   Events       Logging     │
 │  Dependencies Environment     Ports        Processes   │
 │  State (SQLite + locks)                                 │
 └───────────────────────────┬─────────────────────────────┘
                             ▼
-        <git-common-dir>/worktree-manager/
+        <git-common-dir>/grovekeeper/
           ├── state.db        (SQLite, WAL)
           ├── locks/          (proper-lockfile lock directories)
           └── logs/<worktree-id>/<service>.log
@@ -42,14 +42,14 @@ Status: Phase 6 complete (Core Engine, thin CLI with stable exit codes and JSON 
 └─────────────────────────────────────────────────────────┘
 ```
 
-Canonical state directory name is `worktree-manager`. (The diagram in the project brief shows `worktree-mgr` in one place; this document and all code use `worktree-manager`.)
+Canonical state directory name is `grovekeeper`.
 
 ## 3. Core Engine modules
 
 | Module | Responsibility | Public types |
 | --- | --- | --- |
 | `worktree/` | Parse `git worktree list --porcelain`, resolve the common Git dir, derive stable worktree IDs, select the reference worktree, reconcile state, clean stale entries | `Worktree`, `PreparationResult`, `PrepareAndStartResult`, `WorktreeEnvironmentStatus`, `CleanupResult` |
-| `configuration/` | Load and validate `.worktree-manager.json` with Zod, apply defaults, enforce safe paths, resolve service definitions and auto-discovery | `WorktreeManagerConfig`, `worktreeManagerConfigSchema` |
+| `configuration/` | Load and validate `.grovekeeper.json` with Zod, apply defaults, enforce safe paths, resolve service definitions and auto-discovery | `WorktreeManagerConfig`, `worktreeManagerConfigSchema` |
 | `dependencies/` | Detect the package manager, compute dependency fingerprints, choose a strategy, link dependencies, run installs | `DependencyDecision`, `DependencyFingerprint`, `DependencyPreparationResult` |
 | `environment/` | Copy env files from the reference worktree, generate the local override file, update `.git/info/exclude` | `EnvironmentPreparationResult` |
 | `ports/` | Allocate unique ports under a lock and SQLite transaction, verify socket availability, recover from bind conflicts | `PortAllocation`, `PortReassignment` |
@@ -72,14 +72,14 @@ The engine is composed from small internal services: `GitAdapter`, `StateStore`,
 - Worktree ID: `wt_` + first 16 hex characters of SHA-256 over the canonical absolute worktree path. The ID is stable across processes and restarts for the same path.
 - Discovery is independent of how the worktree was created. No VS Code workspace event is used.
 - Discovery runs on every engine call: it compares current `git worktree list --porcelain` output with `state.db`. Added worktrees are upserted; rows that Git no longer lists (including `git worktree prune` and deleted directories) are marked stale and removed by `cleanStaleWorktrees`.
-- `referenceWorktree` resolution: an explicit `referenceWorktreePath` option wins, then `.worktree-manager.json` `referenceWorktree`. A relative config value resolves from the primary worktree root. The result must be a worktree that Git currently lists; otherwise the engine throws `REFERENCE_WORKTREE_NOT_FOUND`.
+- `referenceWorktree` resolution: an explicit `referenceWorktreePath` option wins, then `.grovekeeper.json` `referenceWorktree`. A relative config value resolves from the primary worktree root. The result must be a worktree that Git currently lists; otherwise the engine throws `REFERENCE_WORKTREE_NOT_FOUND`.
 
 ## 5. Shared state, locking, and SQLite bundling
 
 ### 5.1 Layout
 
 ```text
-<git-common-dir>/worktree-manager/
+<git-common-dir>/grovekeeper/
   state.db                     SQLite database
   state.db-wal, state.db-shm   WAL files (created by SQLite)
   locks/
@@ -144,7 +144,7 @@ Migration plan:
 `prepareWorktree(worktreePath, options)` steps:
 
 1. **Resolve** the path (canonical `realpath`), verify it is a registered worktree, and read its Git metadata.
-2. **Load config** from `<worktree>/.worktree-manager.json` and validate it with Zod. Missing file means defaults (`configSource: 'defaults'`). Keep the existing file text for error messages; never echo values.
+2. **Load config** from `<worktree>/.grovekeeper.json` and validate it with Zod. Missing file means defaults (`configSource: 'defaults'`). Keep the existing file text for error messages; never echo values.
 3. **Mark** the worktree `preparing` in `state.db` under the per-worktree lock.
 4. **Dependencies** (section 7).
 5. **Environment files** (section 8). Copy eligible files from the reference worktree.
@@ -175,7 +175,7 @@ Cancellation:
 1. `packageManager` in the root `package.json` (for example `pnpm@12.29.0`).
 2. Lockfile: `pnpm-lock.yaml` → `yarn.lock` → `package-lock.json`.
 3. Fallback: `npm`.
-4. An explicit `packageManager` value in `.worktree-manager.json` wins over detection. If the lockfile contradicts it, the engine records a warning.
+4. An explicit `packageManager` value in `.grovekeeper.json` wins over detection. If the lockfile contradicts it, the engine records a warning.
 
 Yarn classic (1.x) and Yarn Berry (2+) get different install flags. Berry is detected from `.yarnrc.yml`, `.yarn/releases`, or a `yarn@2+` `packageManager` field.
 
@@ -258,14 +258,14 @@ Variables written (names only are reported in results and events):
 
 | Variable | Value |
 | --- | --- |
-| `WORKTREE_MANAGER_WORKTREE_ID` | Worktree ID |
-| `WORKTREE_MANAGER_WORKTREE_PATH` | Canonical worktree path |
-| `WORKTREE_MANAGER_BRANCH` | Branch name, or empty when detached |
-| `WORKTREE_MANAGER_GENERATED_AT` | ISO-8601 timestamp |
-| `WORKTREE_MANAGER_<SERVICE>_PORT` | Allocated port for each service (`<SERVICE>` is the service name in upper snake case) |
+| `GROVEKEEPER_WORKTREE_ID` | Worktree ID |
+| `GROVEKEEPER_WORKTREE_PATH` | Canonical worktree path |
+| `GROVEKEEPER_BRANCH` | Branch name, or empty when detached |
+| `GROVEKEEPER_GENERATED_AT` | ISO-8601 timestamp |
+| `GROVEKEEPER_<SERVICE>_PORT` | Allocated port for each service (`<SERVICE>` is the service name in upper snake case) |
 | `<portVariable>` | Allocated port, **only when that variable name is unique among the worktree's services** |
 
-Why the last rule exists: two services commonly both use `PORT`. One file cannot hold `PORT=4200` and `PORT=3000`. Each service process always receives its own `portVariable` in its process environment. The shared file gets the unambiguous `<portVariable>` value only when no other service uses that name; the namespaced `WORKTREE_MANAGER_<SERVICE>_PORT` values are always present.
+Why the last rule exists: two services commonly both use `PORT`. One file cannot hold `PORT=4200` and `PORT=3000`. Each service process always receives its own `portVariable` in its process environment. The shared file gets the unambiguous `<portVariable>` value only when no other service uses that name; the namespaced `GROVEKEEPER_<SERVICE>_PORT` values are always present.
 
 Values are always double-quoted and escaped for dotenv parsers. The timestamp is kept when all other content is unchanged, so repeated prepares do not rewrite the file. Control characters that could inject new lines are rejected.
 
@@ -308,7 +308,7 @@ Spawn parameters:
 - `stdio`: `['ignore', fdOut, fdErr]`. `fdOut` and `fdErr` are file descriptors opened in append mode on `logs/<worktree-id>/<service>.log`.
 - The child is `unref()`ed. The CLI can exit immediately and the service keeps running. VS Code and MCP later read the PID and log file from shared state.
 - The process group is new (`detached: true` calls `setsid` on POSIX), so group termination with `-pid` reaches all descendants.
-- Environment: parent environment + service `env` + `<portVariable>=<port>` + `WORKTREE_MANAGER_*` metadata variables. The generated env file is not merged automatically; applications load it with their own dotenv handling.
+- Environment: parent environment + service `env` + `<portVariable>=<port>` + `GROVEKEEPER_*` metadata variables. The generated env file is not merged automatically; applications load it with their own dotenv handling.
 
 Log streaming model:
 
@@ -392,13 +392,13 @@ Stale worktree cleanup (`cleanStaleWorktrees`):
 - **No secret persistence:** env file contents, generated env values, and service `env` maps are never written to SQLite, events, or engine logs. State and events store variable names and file names only. Engine logs never include resolved environment maps.
 - **No accidental overwrite:** env files are copied only when absent or when `environment.overwrite` is true. `node_modules` is replaced only when absent, recognized as the engine's own matching install, or `force` is set. Generated env files must not be tracked by Git.
 - **No unrelated process kills:** ownership verification (PID + start token + command signature) is mandatory before any signal.
-- **MCP allowlisting:** the MCP server reads `WORKTREE_MANAGER_ALLOWED_ROOTS` (path delimiter separated), canonicalizes each root, and rejects every repo/worktree path outside those roots. An empty allowlist prevents the server from starting. This logic stays in the MCP adapter, not in core.
+- **MCP allowlisting:** the MCP server reads `GROVEKEEPER_ALLOWED_ROOTS` (path delimiter separated), canonicalizes each root, and rejects every repo/worktree path outside those roots. An empty allowlist prevents the server from starting. This logic stays in the MCP adapter, not in core.
 - **Least privilege files:** state directory `0700`, generated env file and logs `0600` on POSIX.
 - **Child logs are app output:** the engine controls engine logs, not what a user's application prints. Users should not print secrets in service output.
 
 ## 12. Execution model
 
-Phase 1–7 uses embedded mode: CLI, MCP server, and VS Code each instantiate `@worktree-manager/core` in their own process. The CLI is implemented in Phase 3 (see [cli.md](cli.md)), the MCP server in Phase 4 (see [mcp-configuration.md](mcp-configuration.md)), and the VS Code extension in Phase 5 (see [vscode-extension.md](vscode-extension.md)). Clients share:
+Phase 1–7 uses embedded mode: CLI, MCP server, and VS Code each instantiate `@grovekeeper/core` in their own process. The CLI is implemented in Phase 3 (see [cli.md](cli.md)), the MCP server in Phase 4 (see [mcp-configuration.md](mcp-configuration.md)), and the VS Code extension in Phase 5 (see [vscode-extension.md](vscode-extension.md)). Clients share:
 
 - `state.db` (SQLite WAL + `busy_timeout`);
 - lock files in `locks/`;
@@ -420,13 +420,13 @@ Engine events are in-process only. Cross-process state changes are observed by q
 | Windows file handles block worktree cleanup | Cleanup fails or leaves state | Stop managed services first; use junction-safe removal; retry log directory removal and report partial errors. |
 | Symlinked `node_modules` with native addons or mismatched platform | Runtime crashes | `auto` requires fingerprint parity, verified reference, same platform and Node major, and no native addons before linking. Native heuristic is conservative. |
 | Reference worktree is modified by accident | User's main checkout breaks | Engine only reads the reference. Link removal uses `lstat` and never recurses into a link target. Installs run only in the target worktree. |
-| Two services share a `portVariable` (for example both use `PORT`) | Wrong port in a shared env file | Each service process gets its own port env. The shared generated file writes unambiguous `<portVariable>` only when unique, plus namespaced `WORKTREE_MANAGER_<SERVICE>_PORT` always. |
+| Two services share a `portVariable` (for example both use `PORT`) | Wrong port in a shared env file | Each service process gets its own port env. The shared generated file writes unambiguous `<portVariable>` only when unique, plus namespaced `GROVEKEEPER_<SERVICE>_PORT` always. |
 | Secrets leak into logs, events, or state | Credential exposure | No env values in DB/events/engine logs; env maps are allowlisted out of service rows; generated env files are excluded and owner-only. |
 | Orphaned managed services after a worktree is removed | Ports stay bound; on Windows directory removal fails | `cleanStaleWorktrees` stops services before cleanup; reconciliation on status detects dead or missing processes. |
 | Service logs grow without bound | Disk usage, slow reads | Rotate at 10 MiB before each spawn, keep one generation; `getServiceLogs` reads a bounded tail. |
 | Health check false positive or slow start | Service reported ready too early or timed out | Per-service probes (HTTP/TCP/stdout/liveness) with explicit timeouts and per-service results; partial failures never hide healthy services. |
 | Git porcelain format differences across Git versions | Wrong branch/path metadata | Parse only documented attributes and ignore unknown lines; fixtures in unit tests cover bare, detached, locked, and prunable worktrees. |
-| VS Code `.vsix` packaging of a scoped package name | `vsce` rejects the extension | Extension `package.json` name is `worktree-environment-manager` (unscoped, required by VS Code). The folder remains `packages/vscode-extension`. Extension bundling uses CommonJS output and marks `vscode` external. |
+| VS Code `.vsix` packaging of a scoped package name | `vsce` rejects the extension | Extension `package.json` name is `grovekeeper` (unscoped, required by VS Code). The folder remains `packages/vscode-extension`. Extension bundling uses CommonJS output and marks `vscode` external. |
 | Command templates need shell syntax | User command fails | Documented limitation: no shell. Use package scripts for pipes, redirection, and environment expansion. |
 | Detached child leaves a watcher open in the CLI | CLI process hangs after exit | Child stdio goes to file descriptors, not pipes; child is `unref()`ed; the engine closes its handles after readiness. |
 
@@ -435,6 +435,6 @@ Engine events are in-process only. Cross-process state changes are observed by q
 | Item | Change | Reason |
 | --- | --- | --- |
 | SQLite WASM fallback | Not included; `node:sqlite` is the only driver | Avoids two-driver corruption on WAL databases. `sql.js` remains a possible future repository-wide mode. |
-| VS Code package name | `worktree-environment-manager` instead of `@worktree-manager/vscode-extension` | VS Code extension IDs must be lowercase and unscoped; `vsce` rejects scoped names. |
+| VS Code package name | `grovekeeper` instead of `@grovekeeper/vscode-extension` | VS Code extension IDs must be lowercase and unscoped; `vsce` rejects scoped names. |
 | Extension minimum VS Code version | `^1.121.0` | Needs Electron 37.2.3+ so `node:sqlite` is available in the extension host. |
 | Extension TypeScript module settings | `ESNext` + `Bundler` | The extension is bundled to CommonJS by tsup for the extension host; NodeNext would force CommonJS `export =` syntax on the source. |

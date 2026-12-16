@@ -745,10 +745,10 @@ class CoreEngine implements WorktreeEnvironmentEngine {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
       ...(serviceEnv ?? {}),
-      WORKTREE_MANAGER_WORKTREE_ID: target.id,
-      WORKTREE_MANAGER_WORKTREE_PATH: target.path,
-      WORKTREE_MANAGER_BRANCH: target.branch ?? '',
-      WORKTREE_MANAGER_SERVICE_NAME: service.name,
+      GROVEKEEPER_WORKTREE_ID: target.id,
+      GROVEKEEPER_WORKTREE_PATH: target.path,
+      GROVEKEEPER_BRANCH: target.branch ?? '',
+      GROVEKEEPER_SERVICE_NAME: service.name,
     };
     if (port !== null) {
       env[service.portVariable] = String(port);

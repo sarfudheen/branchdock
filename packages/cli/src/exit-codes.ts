@@ -1,4 +1,4 @@
-import type { EngineErrorCode } from '@worktree-manager/core';
+import type { EngineErrorCode } from '@grovekeeper/core';
 
 /**
  * Stable process exit codes for the CLI. Scripts can rely on these values.

@@ -46,7 +46,7 @@ const processRecord: ManagedProcessRecord = {
   command: 'npm run dev',
   directory: '/code/app',
   port: 4200,
-  logFile: '/code/app/.git/worktree-manager/logs/wt_a/frontend.log',
+  logFile: '/code/app/.git/grovekeeper/logs/wt_a/frontend.log',
   status: 'starting',
   exitCode: null,
   startedAt: '2026-12-16T10:00:00.000Z',

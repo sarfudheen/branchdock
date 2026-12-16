@@ -54,7 +54,7 @@ function providerOf(): {
   getChildren(node?: unknown): TestNode[];
   getTreeItem(node: unknown): TestTreeItem;
 } {
-  const view = stub.state.treeViews.find((item) => item.id === 'worktreeManager.worktrees');
+  const view = stub.state.treeViews.find((item) => item.id === 'grovekeeper.worktrees');
   if (view === undefined) {
     throw new Error('Tree view is not registered.');
   }
@@ -98,15 +98,15 @@ describe('VS Code extension activation', () => {
     const { context, dispose } = createContext();
     await activate(context as unknown as Parameters<typeof activate>[0]);
 
-    const view = stub.state.treeViews.find((item) => item.id === 'worktreeManager.worktrees');
+    const view = stub.state.treeViews.find((item) => item.id === 'grovekeeper.worktrees');
     expect(view).toBeDefined();
     expect(providerOf().getChildren()).toEqual([]);
     for (const contributed of manifest.contributes.commands) {
       expect(stub.state.commands.has(contributed.command)).toBe(true);
     }
     expect(
-      manifest.contributes.views['worktreeManager']?.map((item) => item.id),
-    ).toContain('worktreeManager.worktrees');
+      manifest.contributes.views['grovekeeper']?.map((item) => item.id),
+    ).toContain('grovekeeper.worktrees');
     dispose();
     expect(stub.state.commands.size).toBe(0);
   });
@@ -134,7 +134,7 @@ describe('VS Code extension activation', () => {
     expect(initialItem.contextValue).toBe('worktree');
 
     stub.setQuickPickHandler((items) => items.find((item) => item.value === agent));
-    await stub.executeCommand('worktreeManager.prepare');
+    await stub.executeCommand('grovekeeper.prepare');
     expect(stub.state.messages.info.some((message) => message.includes('Prepared feature/agent'))).toBe(
       true,
     );
@@ -150,7 +150,7 @@ describe('VS Code extension activation', () => {
     expect(stoppedWebItem.description).toBe(`stopped · port ${base}`);
     expect(stoppedWebItem.contextValue).toBe('serviceWithUrl');
 
-    await stub.executeCommand('worktreeManager.prepareAndStart', findAgentNode(agent));
+    await stub.executeCommand('grovekeeper.prepareAndStart', findAgentNode(agent));
     expect(
       stub.state.messages.info.some((message) => message.includes('Prepared and started feature/agent')),
     ).toBe(true);
@@ -164,22 +164,22 @@ describe('VS Code extension activation', () => {
     expect(runningWebItem.description).toBe(`running · port ${base} · healthy`);
     expect(runningWebItem.iconPath?.id).toBe('pass-filled');
 
-    await stub.executeCommand('worktreeManager.showPorts', findAgentNode(agent));
+    await stub.executeCommand('grovekeeper.showPorts', findAgentNode(agent));
     expect(
       stub.state.messages.info.some(
         (message) => message.includes(`web: ${base} (http://localhost:${base})`),
       ),
     ).toBe(true);
 
-    await stub.executeCommand('worktreeManager.openApplication', runningWeb);
+    await stub.executeCommand('grovekeeper.openApplication', runningWeb);
     expect(stub.state.openedUrls).toContain(`http://localhost:${base}`);
 
-    await stub.executeCommand('worktreeManager.showLogs', runningWeb);
+    await stub.executeCommand('grovekeeper.showLogs', runningWeb);
     const panel = stub.state.panels[0];
     if (panel === undefined) {
       throw new Error('Dashboard panel was not created.');
     }
-    expect(panel.viewType).toBe('worktreeManager.dashboard');
+    expect(panel.viewType).toBe('grovekeeper.dashboard');
     expect(panel.webview.html).toContain('data-action="prepare"');
     expect(panel.webview.html).toContain(agent);
     await waitFor(() =>
@@ -205,17 +205,17 @@ describe('VS Code extension activation', () => {
       stub.state.messages.info.some((message) => message.includes('Stopped services for feature/agent')),
     ).toBe(true);
 
-    await stub.executeCommand('worktreeManager.start', findAgentNode(agent));
+    await stub.executeCommand('grovekeeper.start', findAgentNode(agent));
     expect((await httpGet(base, '/health')).status).toBe(200);
     expect(
       stub.state.messages.info.some((message) => message === 'Started 2 service(s) for feature/agent-a.'),
     ).toBe(true);
 
-    await stub.executeCommand('worktreeManager.stop', findAgentNode(agent));
+    await stub.executeCommand('grovekeeper.stop', findAgentNode(agent));
     await expect(httpGet(base, '/health')).rejects.toThrow();
 
     await repo.git(['worktree', 'remove', '--force', removedAgent]);
-    await stub.executeCommand('worktreeManager.clean');
+    await stub.executeCommand('grovekeeper.clean');
     expect(
       stub.state.messages.info.some((message) => message.includes('Cleaned 1 stale worktree')),
     ).toBe(true);

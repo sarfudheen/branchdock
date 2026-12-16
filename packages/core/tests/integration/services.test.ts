@@ -282,7 +282,7 @@ describe('integration: service lifecycle', () => {
     expect(allocations.map((allocation) => allocation.port)).toEqual([base + 1]);
     const generated = await fs.readFile(path.join(agent, '.env.worktree.local'), 'utf8');
     expect(generated).toContain('API_PORT="' + String(base + 1) + '"');
-    expect(generated).toContain('WORKTREE_MANAGER_BACKEND_PORT="' + String(base + 1) + '"');
+    expect(generated).toContain('GROVEKEEPER_BACKEND_PORT="' + String(base + 1) + '"');
 
     // The blocking server is still ours and still listening.
     expect(await isPortBindable(base)).toBe(false);

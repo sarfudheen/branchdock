@@ -4,7 +4,7 @@ import {
   isWorktreeManagerError,
   type EngineErrorDetails,
   type WorktreeEnvironmentEngine,
-} from '@worktree-manager/core';
+} from '@grovekeeper/core';
 import { z } from 'zod';
 import {
   PathNotAllowedError,

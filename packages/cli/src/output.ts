@@ -1,5 +1,5 @@
-import type { EngineErrorDetails } from '@worktree-manager/core';
-import { isWorktreeManagerError } from '@worktree-manager/core';
+import type { EngineErrorDetails } from '@grovekeeper/core';
+import { isWorktreeManagerError } from '@grovekeeper/core';
 import { EXIT_CODES, exitCodeForErrorCode } from './exit-codes.js';
 
 export const CLI_USAGE_ERROR_CODE = 'USAGE_ERROR';

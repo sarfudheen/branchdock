@@ -11,7 +11,7 @@ import type {
   ServiceResult,
   WorktreeEnvironmentEngine,
   WorktreeEnvironmentStatus,
-} from '@worktree-manager/core';
+} from '@grovekeeper/core';
 import { EXIT_CODES, exitCodeForErrorCode } from './exit-codes.js';
 import {
   formatCleanup,

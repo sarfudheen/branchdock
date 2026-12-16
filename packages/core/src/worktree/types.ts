@@ -61,9 +61,9 @@ export interface PrepareOptions extends OperationOptions {
    * true in the configuration.
    */
   force?: boolean;
-  /** Overrides dependencyStrategy from .worktree-manager.json. */
+  /** Overrides dependencyStrategy from .grovekeeper.json. */
   dependencyStrategy?: DependencyStrategy;
-  /** Overrides referenceWorktree from .worktree-manager.json. */
+  /** Overrides referenceWorktree from .grovekeeper.json. */
   referenceWorktreePath?: string;
 }
 

@@ -6,7 +6,7 @@ import type {
   ServiceResult,
   Worktree,
   WorktreeEnvironmentStatus,
-} from '@worktree-manager/core';
+} from '@grovekeeper/core';
 
 function branchLabel(worktree: Pick<Worktree, 'branch' | 'isDetached' | 'isBare'>): string {
   if (worktree.branch !== null) {

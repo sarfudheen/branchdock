@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-import { createWorktreeEnvironmentEngine } from '@worktree-manager/core';
+import { createWorktreeEnvironmentEngine } from '@grovekeeper/core';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { loadAllowedRoots } from './allowlist.js';
 import { registerTools } from './tools.js';
 
 async function main(): Promise<void> {
-  const allowedRoots = await loadAllowedRoots(process.env.WORKTREE_MANAGER_ALLOWED_ROOTS);
+  const allowedRoots = await loadAllowedRoots(process.env.GROVEKEEPER_ALLOWED_ROOTS);
   const engine = createWorktreeEnvironmentEngine();
   const server = new McpServer({ name: 'gk-mcp', version: '0.1.0' });
   registerTools(server, engine, allowedRoots);

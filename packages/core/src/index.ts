@@ -1,5 +1,5 @@
 /**
- * @worktree-manager/core public API.
+ * @grovekeeper/core public API.
  *
  * Phase 1 defines the contract only: domain types, the engine interface,
  * configuration schema, and state schema. The implementation is added in

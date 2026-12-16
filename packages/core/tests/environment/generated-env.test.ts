@@ -17,11 +17,11 @@ describe('buildGeneratedEnvVariables', () => {
       ],
     });
     expect(variables).toEqual([
-      { name: 'WORKTREE_MANAGER_WORKTREE_ID', value: 'wt_abc' },
-      { name: 'WORKTREE_MANAGER_WORKTREE_PATH', value: '/code/app-agent-a' },
-      { name: 'WORKTREE_MANAGER_BRANCH', value: 'feature/auth' },
-      { name: 'WORKTREE_MANAGER_FRONTEND_PORT', value: '4201' },
-      { name: 'WORKTREE_MANAGER_BACKEND_PORT', value: '3001' },
+      { name: 'GROVEKEEPER_WORKTREE_ID', value: 'wt_abc' },
+      { name: 'GROVEKEEPER_WORKTREE_PATH', value: '/code/app-agent-a' },
+      { name: 'GROVEKEEPER_BRANCH', value: 'feature/auth' },
+      { name: 'GROVEKEEPER_FRONTEND_PORT', value: '4201' },
+      { name: 'GROVEKEEPER_BACKEND_PORT', value: '3001' },
     ]);
   });
 
@@ -35,11 +35,11 @@ describe('buildGeneratedEnvVariables', () => {
         { name: 'backend', portVariable: 'API_PORT', port: 3002 },
       ],
     });
-    expect(variables).toContainEqual({ name: 'WORKTREE_MANAGER_FRONTEND_PORT', value: '4202' });
+    expect(variables).toContainEqual({ name: 'GROVEKEEPER_FRONTEND_PORT', value: '4202' });
     expect(variables).toContainEqual({ name: 'VITE_PORT', value: '4202' });
-    expect(variables).toContainEqual({ name: 'WORKTREE_MANAGER_BACKEND_PORT', value: '3002' });
+    expect(variables).toContainEqual({ name: 'GROVEKEEPER_BACKEND_PORT', value: '3002' });
     expect(variables).toContainEqual({ name: 'API_PORT', value: '3002' });
-    expect(variables).toContainEqual({ name: 'WORKTREE_MANAGER_BRANCH', value: '' });
+    expect(variables).toContainEqual({ name: 'GROVEKEEPER_BRANCH', value: '' });
   });
 
   it('writes one bare portVariable and namespaced entries for mixed duplicates', () => {
@@ -56,13 +56,13 @@ describe('buildGeneratedEnvVariables', () => {
     const names = variables.map((variable) => variable.name);
     expect(names).not.toContain('PORT');
     expect(names).toContain('DEBUG_PORT');
-    expect(names).toContain('WORKTREE_MANAGER_WEB_PORT');
-    expect(names).toContain('WORKTREE_MANAGER_API_PORT');
-    expect(names).toContain('WORKTREE_MANAGER_DEBUG_PORT');
+    expect(names).toContain('GROVEKEEPER_WEB_PORT');
+    expect(names).toContain('GROVEKEEPER_API_PORT');
+    expect(names).toContain('GROVEKEEPER_DEBUG_PORT');
   });
 
   it('skips services without ports and converts service names to upper snake case', () => {
-    expect(servicePortVariableName('my-api')).toBe('WORKTREE_MANAGER_MY_API_PORT');
+    expect(servicePortVariableName('my-api')).toBe('GROVEKEEPER_MY_API_PORT');
     const variables = buildGeneratedEnvVariables({
       worktreeId: 'wt_abc',
       worktreePath: '/code/app',
@@ -70,9 +70,9 @@ describe('buildGeneratedEnvVariables', () => {
       services: [{ name: 'my-api', portVariable: 'PORT', port: null }],
     });
     expect(variables.map((variable) => variable.name)).toEqual([
-      'WORKTREE_MANAGER_WORKTREE_ID',
-      'WORKTREE_MANAGER_WORKTREE_PATH',
-      'WORKTREE_MANAGER_BRANCH',
+      'GROVEKEEPER_WORKTREE_ID',
+      'GROVEKEEPER_WORKTREE_PATH',
+      'GROVEKEEPER_BRANCH',
     ]);
   });
 });
@@ -81,16 +81,16 @@ describe('renderGeneratedEnvContent', () => {
   it('renders quoted dotenv lines with a timestamp and escapes special characters', () => {
     const content = renderGeneratedEnvContent(
       [
-        { name: 'WORKTREE_MANAGER_WORKTREE_PATH', value: 'C:\\code\\my "app"' },
-        { name: 'WORKTREE_MANAGER_BRANCH', value: 'line1\nline2' },
+        { name: 'GROVEKEEPER_WORKTREE_PATH', value: 'C:\\code\\my "app"' },
+        { name: 'GROVEKEEPER_BRANCH', value: 'line1\nline2' },
       ],
       '2026-12-16T10:00:00.000Z',
     );
     expect(content).toBe(
       [
-        'WORKTREE_MANAGER_WORKTREE_PATH="C:\\\\code\\\\my \\"app\\""',
-        'WORKTREE_MANAGER_BRANCH="line1\\nline2"',
-        'WORKTREE_MANAGER_GENERATED_AT="2026-12-16T10:00:00.000Z"',
+        'GROVEKEEPER_WORKTREE_PATH="C:\\\\code\\\\my \\"app\\""',
+        'GROVEKEEPER_BRANCH="line1\\nline2"',
+        'GROVEKEEPER_GENERATED_AT="2026-12-16T10:00:00.000Z"',
         '',
       ].join('\n'),
     );

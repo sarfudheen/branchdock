@@ -27,10 +27,10 @@ async function tempDir(prefix = 'wtm-allow-'): Promise<string> {
 
 describe('MCP allowlist', () => {
   it('refuses an unset, empty, relative, missing, or non-directory root', async () => {
-    await expect(loadAllowedRoots(undefined)).rejects.toThrow('WORKTREE_MANAGER_ALLOWED_ROOTS');
-    await expect(loadAllowedRoots('')).rejects.toThrow('WORKTREE_MANAGER_ALLOWED_ROOTS');
+    await expect(loadAllowedRoots(undefined)).rejects.toThrow('GROVEKEEPER_ALLOWED_ROOTS');
+    await expect(loadAllowedRoots('')).rejects.toThrow('GROVEKEEPER_ALLOWED_ROOTS');
     await expect(loadAllowedRoots(`${path.delimiter}${path.delimiter}`)).rejects.toThrow(
-      'WORKTREE_MANAGER_ALLOWED_ROOTS',
+      'GROVEKEEPER_ALLOWED_ROOTS',
     );
     await expect(loadAllowedRoots('relative/root')).rejects.toThrow('absolute');
 

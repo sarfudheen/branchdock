@@ -1,8 +1,8 @@
 {
-  "name": "@worktree-manager/core",
+  "name": "@grovekeeper/core",
   "version": "0.1.0",
   "private": true,
-  "description": "Standalone core engine for the Worktree Environment Manager.",
+  "description": "Standalone core engine for the Grovekeeper.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

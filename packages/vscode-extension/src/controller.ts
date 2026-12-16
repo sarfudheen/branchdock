@@ -5,7 +5,7 @@ import {
   type Worktree,
   type WorktreeEnvironmentEngine,
   type WorktreeEnvironmentStatus,
-} from '@worktree-manager/core';
+} from '@grovekeeper/core';
 import {
   buildWorktreeView,
   worktreeDescription,

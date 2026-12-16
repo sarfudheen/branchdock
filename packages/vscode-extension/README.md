@@ -1,8 +1,8 @@
-# Worktree Environment Manager (VS Code extension)
+# Grovekeeper (VS Code extension)
 
-This folder contains the VS Code extension. It is a thin presentation layer over `@worktree-manager/core`. It contains no orchestration, dependency, port, process, or state logic.
+This folder contains the VS Code extension. It is a thin presentation layer over `@grovekeeper/core`. It contains no orchestration, dependency, port, process, or state logic.
 
-Status: Phase 5 complete. See `docs/vscode-extension.md` in the repository for the full guide.
+See `docs/vscode-extension.md` in the repository for the full guide.
 
 ## Features
 
@@ -25,6 +25,6 @@ corepack pnpm exec vitest run packages/vscode-extension/tests
 
 ## Packaging notes
 
-- The extension `package.json` name is `worktree-environment-manager`, not `@worktree-manager/vscode-extension`, because VS Code extension IDs must be lowercase and unscoped.
+- The extension `package.json` name is `grovekeeper`, not `@grovekeeper/vscode-extension`, because VS Code extension IDs must be lowercase and unscoped.
 - At runtime the extension is CommonJS (`dist/extension.js`). tsup bundles it with `vscode` marked external and Core bundled in, so the extension has no runtime `node_modules`.
 - Package with `pnpm package` (runs tsup, then `vsce package`).

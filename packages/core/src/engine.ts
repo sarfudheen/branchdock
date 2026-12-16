@@ -28,7 +28,7 @@ export interface LockOptions {
 /**
  * Options for embedding the Core Engine. All interfaces (CLI, MCP, VS Code)
  * create an engine with these options and share state only through
- * <git-common-dir>/worktree-manager/.
+ * <git-common-dir>/grovekeeper/.
  */
 export interface EngineOptions {
   logger?: Logger;
@@ -110,7 +110,7 @@ export interface WorktreeEnvironmentEngine {
   getPorts(worktreePath: string, options?: OperationOptions): Promise<PortAllocation[]>;
 
   /**
-   * Reads a service log from <git-common-dir>/worktree-manager/logs/<id>/<service>.log.
+   * Reads a service log from <git-common-dir>/grovekeeper/logs/<id>/<service>.log.
    * Returns at most `maxBytes` from the end, then at most `tail` lines.
    */
   getServiceLogs(

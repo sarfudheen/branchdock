@@ -1,8 +1,8 @@
 {
-  "name": "@worktree-manager/cli",
+  "name": "@grovekeeper/cli",
   "version": "0.1.0",
   "private": true,
-  "description": "Command line interface (gk) for the Worktree Environment Manager.",
+  "description": "Command line interface (gk) for the Grovekeeper.",
   "type": "module",
   "bin": {
     "gk": "./dist/index.js"
@@ -12,7 +12,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@worktree-manager/core": "workspace:*",
+    "@grovekeeper/core": "workspace:*",
     "commander": "^15.1.0"
   }
 }

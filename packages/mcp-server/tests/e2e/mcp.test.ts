@@ -65,7 +65,7 @@ async function connectServer(allowedRoots: string): Promise<Client> {
   const transport = new StdioClientTransport({
     command: process.execPath,
     args: [serverBin],
-    env: { ...safeEnv(), WORKTREE_MANAGER_ALLOWED_ROOTS: allowedRoots },
+    env: { ...safeEnv(), GROVEKEEPER_ALLOWED_ROOTS: allowedRoots },
   });
   const client = new Client({ name: 'wtm-mcp-test', version: '0.0.0' });
   await client.connect(transport);
@@ -168,19 +168,19 @@ function twoServiceConfig(portBase: number): Record<string, unknown> {
 }
 
 describe('MCP server end-to-end', () => {
-  it('refuses to start when WORKTREE_MANAGER_ALLOWED_ROOTS is missing or empty', async () => {
+  it('refuses to start when GROVEKEEPER_ALLOWED_ROOTS is missing or empty', async () => {
     const missing = await runServerToExit(safeEnv());
     expect(missing.code).not.toBe(0);
     expect(missing.stdout).toBe('');
-    expect(missing.stderr).toContain('WORKTREE_MANAGER_ALLOWED_ROOTS');
+    expect(missing.stderr).toContain('GROVEKEEPER_ALLOWED_ROOTS');
 
     const empty = await runServerToExit({
       ...safeEnv(),
-      WORKTREE_MANAGER_ALLOWED_ROOTS: '',
+      GROVEKEEPER_ALLOWED_ROOTS: '',
     });
     expect(empty.code).not.toBe(0);
     expect(empty.stdout).toBe('');
-    expect(empty.stderr).toContain('WORKTREE_MANAGER_ALLOWED_ROOTS');
+    expect(empty.stderr).toContain('GROVEKEEPER_ALLOWED_ROOTS');
   }, 60_000);
 
   it('lists tools and rejects paths outside the allowed roots', async () => {
@@ -266,8 +266,8 @@ describe('MCP server end-to-end', () => {
     expect(preparation.status).toBe('prepared');
     expect(preparation.services.map((service) => service.name).sort()).toEqual(['api', 'web']);
     const envFile = await fs.readFile(path.join(agent, '.env.worktree.local'), 'utf8');
-    expect(envFile).toContain(`WORKTREE_MANAGER_WEB_PORT="${base}"`);
-    expect(envFile).toContain(`WORKTREE_MANAGER_API_PORT="${base + 10}"`);
+    expect(envFile).toContain(`GROVEKEEPER_WEB_PORT="${base}"`);
+    expect(envFile).toContain(`GROVEKEEPER_API_PORT="${base + 10}"`);
 
     const ports = await callTool(client, 'get_worktree_ports', { worktreePath: agent });
     expect(ports.isError).toBe(false);

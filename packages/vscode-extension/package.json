@@ -1,10 +1,10 @@
 {
-  "name": "worktree-environment-manager",
-  "displayName": "Worktree Environment Manager",
+  "name": "grovekeeper",
+  "displayName": "Grovekeeper",
   "description": "Manage isolated development environments for Git worktrees.",
   "version": "0.1.0",
   "private": true,
-  "publisher": "worktree-manager",
+  "publisher": "grovekeeper",
   "engines": {
     "vscode": "^1.121.0"
   },
@@ -19,157 +19,157 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "worktreeManager",
-          "title": "Worktree Manager",
+          "id": "grovekeeper",
+          "title": "Grovekeeper",
           "icon": "media/icon.svg"
         }
       ]
     },
     "views": {
-      "worktreeManager": [
+      "grovekeeper": [
         {
-          "id": "worktreeManager.worktrees",
+          "id": "grovekeeper.worktrees",
           "name": "Worktrees"
         }
       ]
     },
     "viewsWelcome": [
       {
-        "view": "worktreeManager.worktrees",
-        "contents": "No worktrees found.\n[Discover Worktrees](command:worktreeManager.discover)"
+        "view": "grovekeeper.worktrees",
+        "contents": "No worktrees found.\n[Discover Worktrees](command:grovekeeper.discover)"
       }
     ],
     "commands": [
       {
-        "command": "worktreeManager.discover",
+        "command": "grovekeeper.discover",
         "title": "Discover Worktrees",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(cloud-download)"
       },
       {
-        "command": "worktreeManager.refresh",
+        "command": "grovekeeper.refresh",
         "title": "Refresh Worktrees",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(refresh)"
       },
       {
-        "command": "worktreeManager.openDashboard",
+        "command": "grovekeeper.openDashboard",
         "title": "Open Dashboard",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(open-preview)"
       },
       {
-        "command": "worktreeManager.prepare",
+        "command": "grovekeeper.prepare",
         "title": "Prepare Environment",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(gear)"
       },
       {
-        "command": "worktreeManager.prepareAndStart",
+        "command": "grovekeeper.prepareAndStart",
         "title": "Prepare & Start",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(rocket)"
       },
       {
-        "command": "worktreeManager.start",
+        "command": "grovekeeper.start",
         "title": "Start All Services",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(play)"
       },
       {
-        "command": "worktreeManager.stop",
+        "command": "grovekeeper.stop",
         "title": "Stop All Services",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(debug-stop)"
       },
       {
-        "command": "worktreeManager.restart",
+        "command": "grovekeeper.restart",
         "title": "Restart Services",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(sync)"
       },
       {
-        "command": "worktreeManager.showPorts",
+        "command": "grovekeeper.showPorts",
         "title": "Show Ports",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(list-unordered)"
       },
       {
-        "command": "worktreeManager.openApplication",
+        "command": "grovekeeper.openApplication",
         "title": "Open Application",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(link-external)"
       },
       {
-        "command": "worktreeManager.showLogs",
+        "command": "grovekeeper.showLogs",
         "title": "Show Logs",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(output)"
       },
       {
-        "command": "worktreeManager.clean",
+        "command": "grovekeeper.clean",
         "title": "Clean Stale Environments",
-        "category": "Worktree Manager",
+        "category": "Grovekeeper",
         "icon": "$(trash)"
       }
     ],
     "menus": {
       "view/title": [
         {
-          "command": "worktreeManager.discover",
-          "when": "view == worktreeManager.worktrees",
+          "command": "grovekeeper.discover",
+          "when": "view == grovekeeper.worktrees",
           "group": "navigation@1"
         },
         {
-          "command": "worktreeManager.refresh",
-          "when": "view == worktreeManager.worktrees",
+          "command": "grovekeeper.refresh",
+          "when": "view == grovekeeper.worktrees",
           "group": "navigation@2"
         },
         {
-          "command": "worktreeManager.openDashboard",
-          "when": "view == worktreeManager.worktrees",
+          "command": "grovekeeper.openDashboard",
+          "when": "view == grovekeeper.worktrees",
           "group": "navigation@3"
         }
       ],
       "view/item/context": [
         {
-          "command": "worktreeManager.prepare",
-          "when": "view == worktreeManager.worktrees && viewItem == worktree",
+          "command": "grovekeeper.prepare",
+          "when": "view == grovekeeper.worktrees && viewItem == worktree",
           "group": "inline@1"
         },
         {
-          "command": "worktreeManager.prepareAndStart",
-          "when": "view == worktreeManager.worktrees && viewItem == worktree",
+          "command": "grovekeeper.prepareAndStart",
+          "when": "view == grovekeeper.worktrees && viewItem == worktree",
           "group": "inline@2"
         },
         {
-          "command": "worktreeManager.start",
-          "when": "view == worktreeManager.worktrees && viewItem == worktree",
+          "command": "grovekeeper.start",
+          "when": "view == grovekeeper.worktrees && viewItem == worktree",
           "group": "inline@3"
         },
         {
-          "command": "worktreeManager.stop",
-          "when": "view == worktreeManager.worktrees && viewItem == worktree",
+          "command": "grovekeeper.stop",
+          "when": "view == grovekeeper.worktrees && viewItem == worktree",
           "group": "inline@4"
         },
         {
-          "command": "worktreeManager.restart",
-          "when": "view == worktreeManager.worktrees && viewItem == worktree",
+          "command": "grovekeeper.restart",
+          "when": "view == grovekeeper.worktrees && viewItem == worktree",
           "group": "1_lifecycle@1"
         },
         {
-          "command": "worktreeManager.showPorts",
-          "when": "view == worktreeManager.worktrees && viewItem == worktree",
+          "command": "grovekeeper.showPorts",
+          "when": "view == grovekeeper.worktrees && viewItem == worktree",
           "group": "1_lifecycle@2"
         },
         {
-          "command": "worktreeManager.openApplication",
-          "when": "view == worktreeManager.worktrees && viewItem == serviceWithUrl",
+          "command": "grovekeeper.openApplication",
+          "when": "view == grovekeeper.worktrees && viewItem == serviceWithUrl",
           "group": "inline@1"
         },
         {
-          "command": "worktreeManager.showLogs",
-          "when": "view == worktreeManager.worktrees && viewItem =~ /^service/",
+          "command": "grovekeeper.showLogs",
+          "when": "view == grovekeeper.worktrees && viewItem =~ /^service/",
           "group": "inline@2"
         }
       ]
@@ -181,7 +181,7 @@
     "package": "tsup && corepack pnpm exec vsce package --no-dependencies --allow-missing-repository"
   },
   "dependencies": {
-    "@worktree-manager/core": "workspace:*"
+    "@grovekeeper/core": "workspace:*"
   },
   "devDependencies": {
     "@types/vscode": "~1.120.0",

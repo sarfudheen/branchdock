@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Zod schema for .worktree-manager.json. Unknown keys are rejected so typos
+ * Zod schema for .grovekeeper.json. Unknown keys are rejected so typos
  * fail fast with a clear error instead of being silently ignored.
  */
 
@@ -356,7 +356,7 @@ export const worktreeManagerConfigSchema = z
 export type WorktreeManagerConfig = z.output<typeof worktreeManagerConfigSchema>;
 export type WorktreeManagerConfigInput = z.input<typeof worktreeManagerConfigSchema>;
 
-/** Fully resolved defaults, equivalent to an empty .worktree-manager.json. */
+/** Fully resolved defaults, equivalent to an empty .grovekeeper.json. */
 export const DEFAULT_CONFIG: WorktreeManagerConfig = worktreeManagerConfigSchema.parse({});
 
 /**
@@ -368,5 +368,5 @@ export function formatConfigError(error: z.ZodError): string {
     const path = issue.path.length > 0 ? issue.path.map(String).join('.') : '(root)';
     return `  - ${path}: ${issue.message}`;
   });
-  return `Invalid .worktree-manager.json:\n${lines.join('\n')}`;
+  return `Invalid .grovekeeper.json:\n${lines.join('\n')}`;
 }

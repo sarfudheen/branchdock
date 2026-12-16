@@ -25,7 +25,7 @@ function view(overrides: Partial<WorktreeView> = {}): WorktreeView {
         port: 4200,
         portVariable: 'PORT',
         urls: ['http://localhost:4200'],
-        logFile: '/repo/.git/worktree-manager/logs/wt_1/web.log',
+        logFile: '/repo/.git/grovekeeper/logs/wt_1/web.log',
         lastError: null,
       },
       {
@@ -39,7 +39,7 @@ function view(overrides: Partial<WorktreeView> = {}): WorktreeView {
         port: 4300,
         portVariable: 'WORKER_PORT',
         urls: [],
-        logFile: '/repo/.git/worktree-manager/logs/wt_1/worker.log',
+        logFile: '/repo/.git/grovekeeper/logs/wt_1/worker.log',
         lastError: null,
       },
     ],

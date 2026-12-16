@@ -178,7 +178,7 @@ export interface GeneratedEnvVariable {
 }
 
 export function servicePortVariableName(serviceName: string): string {
-  return `WORKTREE_MANAGER_${serviceName.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()}_PORT`;
+  return `GROVEKEEPER_${serviceName.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()}_PORT`;
 }
 
 function escapeDotenvValue(value: string): string {
@@ -192,13 +192,13 @@ function escapeDotenvValue(value: string): string {
 /**
  * Builds the variable list for the generated env file. A bare portVariable is
  * written only when it is unique among the worktree's services; namespaced
- * WORKTREE_MANAGER_<SERVICE>_PORT entries are always written.
+ * GROVEKEEPER_<SERVICE>_PORT entries are always written.
  */
 export function buildGeneratedEnvVariables(input: GeneratedEnvInput): GeneratedEnvVariable[] {
   const variables: GeneratedEnvVariable[] = [
-    { name: 'WORKTREE_MANAGER_WORKTREE_ID', value: input.worktreeId },
-    { name: 'WORKTREE_MANAGER_WORKTREE_PATH', value: input.worktreePath },
-    { name: 'WORKTREE_MANAGER_BRANCH', value: input.branch ?? '' },
+    { name: 'GROVEKEEPER_WORKTREE_ID', value: input.worktreeId },
+    { name: 'GROVEKEEPER_WORKTREE_PATH', value: input.worktreePath },
+    { name: 'GROVEKEEPER_BRANCH', value: input.branch ?? '' },
   ];
 
   const portVariableCounts = new Map<string, number>();
@@ -225,14 +225,14 @@ export function renderGeneratedEnvContent(
   generatedAt: string,
 ): string {
   const lines = variables.map((variable) => `${variable.name}="${escapeDotenvValue(variable.value)}"`);
-  lines.push(`WORKTREE_MANAGER_GENERATED_AT="${escapeDotenvValue(generatedAt)}"`);
+  lines.push(`GROVEKEEPER_GENERATED_AT="${escapeDotenvValue(generatedAt)}"`);
   return `${lines.join('\n')}\n`;
 }
 
 function withoutTimestamp(content: string): string {
   return content
     .split(/\r?\n/)
-    .filter((line) => !line.startsWith('WORKTREE_MANAGER_GENERATED_AT='))
+    .filter((line) => !line.startsWith('GROVEKEEPER_GENERATED_AT='))
     .join('\n');
 }
 

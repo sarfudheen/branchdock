@@ -17,13 +17,13 @@ describe('VS Code extension packaging', () => {
       contributes: { commands: unknown[] };
     };
 
-    expect(pkg.name).toBe('worktree-environment-manager');
+    expect(pkg.name).toBe('grovekeeper');
     const versionParts = pkg.version.split('.');
     expect(versionParts).toHaveLength(3);
     expect(versionParts.every((part) => part.length > 0 && [...part].every((ch) => ch >= '0' && ch <= '9'))).toBe(true);
     expect(pkg.main).toBe('./dist/extension.js');
     expect(pkg.engines.vscode).toBe('^1.121.0');
-    expect(pkg.publisher).toBe('worktree-manager');
+    expect(pkg.publisher).toBe('grovekeeper');
     expect(pkg.contributes.commands).toHaveLength(12);
   });
 
@@ -31,7 +31,7 @@ describe('VS Code extension packaging', () => {
     const bundle = await fs.readFile(path.join(packageDir, 'dist/extension.js'), 'utf8');
 
     expect(bundle).toContain('require("vscode")');
-    expect(bundle).not.toContain('require("@worktree-manager/core")');
+    expect(bundle).not.toContain('require("@grovekeeper/core")');
     expect(bundle).toContain('WorktreeEnvironmentEngine');
   });
 

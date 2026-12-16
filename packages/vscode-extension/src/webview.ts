@@ -180,7 +180,7 @@ export function renderDashboardHtml(
 <style>${STYLES}</style>
 </head>
 <body>
-<h1>Worktree Environment Manager</h1>
+<h1>Grovekeeper</h1>
 <div class="actions">
 <button type="button" data-action="refresh">Refresh</button>
 <button type="button" data-action="clean">Clean Stale Environments</button>

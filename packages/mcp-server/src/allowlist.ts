@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { WorktreeManagerError } from '@worktree-manager/core';
+import { WorktreeManagerError } from '@grovekeeper/core';
 
 export class PathNotAllowedError extends Error {
   readonly code = 'PATH_NOT_ALLOWED';
@@ -18,7 +18,7 @@ export interface AllowedRoots {
 }
 
 /**
- * Parses and canonicalizes WORKTREE_MANAGER_ALLOWED_ROOTS. The value is a
+ * Parses and canonicalizes GROVEKEEPER_ALLOWED_ROOTS. The value is a
  * list of absolute directory paths separated by the platform path delimiter.
  * An unset or empty value is an error: the server never starts without an
  * allowlist.
@@ -30,7 +30,7 @@ export async function loadAllowedRoots(envValue: string | undefined): Promise<Al
     .filter((entry) => entry.length > 0);
   if (entries.length === 0) {
     throw new Error(
-      `WORKTREE_MANAGER_ALLOWED_ROOTS is not set or empty. Set it to absolute directory paths separated by "${path.delimiter}".`,
+      `GROVEKEEPER_ALLOWED_ROOTS is not set or empty. Set it to absolute directory paths separated by "${path.delimiter}".`,
     );
   }
   const roots: string[] = [];

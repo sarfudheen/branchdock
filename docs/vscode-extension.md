@@ -1,6 +1,6 @@
 # VS Code extension
 
-Status: Phase 6 complete. The extension package is `worktree-environment-manager` in `packages/vscode-extension`, with the binary `dist/extension.js` and a packaged `.vsix`. It is a thin presentation layer over `@worktree-manager/core`: it validates UI input, calls the engine, and formats state and logs. It contains no orchestration, dependency, port, process, or state logic.
+Status: Phase 6 complete. The extension package is `grovekeeper` in `packages/vscode-extension`, with the binary `dist/extension.js` and a packaged `.vsix`. It is a thin presentation layer over `@grovekeeper/core`: it validates UI input, calls the engine, and formats state and logs. It contains no orchestration, dependency, port, process, or state logic.
 
 ## Requirements
 
@@ -12,7 +12,7 @@ Status: Phase 6 complete. The extension package is `worktree-environment-manager
 
 ### Sidebar tree view
 
-The **Worktree Manager** activity bar has one view, **Worktrees**:
+The **Grovekeeper** activity bar has one view, **Worktrees**:
 
 - Worktree node: label is the branch name (or folder name when detached), description is `preparation state · dependency strategy · running/total running services`, tooltip shows the path and status. Icons show badge state: ready, running, preparing, warning (stale or prunable), error.
 - Child nodes:
@@ -24,7 +24,7 @@ The **Worktree Manager** activity bar has one view, **Worktrees**:
 
 ### Dashboard panel
 
-Run **Worktree Manager: Open Dashboard** from the command palette or the tree title bar. The panel shows:
+Run **Grovekeeper: Open Dashboard** from the command palette or the tree title bar. The panel shows:
 
 - One card per worktree with branch, path, preparation badge, dependency strategy, running count, last error, and dependency rationale.
 - Actions: Prepare, Prepare & Start, Start, Stop, Restart.
@@ -38,18 +38,18 @@ All dynamic values and log text are HTML-escaped. The webview uses a strict cont
 
 | Command | Title | Behavior |
 | --- | --- | --- |
-| `worktreeManager.discover` | Discover Worktrees | Lists worktrees for the workspace repository and refreshes state. |
-| `worktreeManager.refresh` | Refresh Worktrees | Same as Discover Worktrees. |
-| `worktreeManager.openDashboard` | Open Dashboard | Opens or reveals the dashboard panel. |
-| `worktreeManager.prepare` | Prepare Environment | Prepares the selected or picked worktree. |
-| `worktreeManager.prepareAndStart` | Prepare & Start | Prepares and starts services for the selected or picked worktree. |
-| `worktreeManager.start` | Start All Services | Starts all services of the selected or picked worktree. |
-| `worktreeManager.stop` | Stop All Services | Stops all services of the selected or picked worktree. |
-| `worktreeManager.restart` | Restart Services | Stops and starts all services of the selected or picked worktree. |
-| `worktreeManager.showPorts` | Show Ports | Shows allocated ports and URLs in an information message. |
-| `worktreeManager.openApplication` | Open Application | Opens a service URL in the system browser. Picks the worktree and service when needed. |
-| `worktreeManager.showLogs` | Show Logs | Opens the dashboard and streams the selected service log. |
-| `worktreeManager.clean` | Clean Stale Environments | Stops services and removes state for worktrees that Git no longer lists. |
+| `grovekeeper.discover` | Discover Worktrees | Lists worktrees for the workspace repository and refreshes state. |
+| `grovekeeper.refresh` | Refresh Worktrees | Same as Discover Worktrees. |
+| `grovekeeper.openDashboard` | Open Dashboard | Opens or reveals the dashboard panel. |
+| `grovekeeper.prepare` | Prepare Environment | Prepares the selected or picked worktree. |
+| `grovekeeper.prepareAndStart` | Prepare & Start | Prepares and starts services for the selected or picked worktree. |
+| `grovekeeper.start` | Start All Services | Starts all services of the selected or picked worktree. |
+| `grovekeeper.stop` | Stop All Services | Stops all services of the selected or picked worktree. |
+| `grovekeeper.restart` | Restart Services | Stops and starts all services of the selected or picked worktree. |
+| `grovekeeper.showPorts` | Show Ports | Shows allocated ports and URLs in an information message. |
+| `grovekeeper.openApplication` | Open Application | Opens a service URL in the system browser. Picks the worktree and service when needed. |
+| `grovekeeper.showLogs` | Show Logs | Opens the dashboard and streams the selected service log. |
+| `grovekeeper.clean` | Clean Stale Environments | Stops services and removes state for worktrees that Git no longer lists. |
 
 Tree context menus pass the clicked worktree or service to the command. Command palette invocations use a quick pick for the worktree and, when needed, the service. Cancelling a quick pick does nothing.
 
@@ -58,7 +58,7 @@ Tree context menus pass the clicked worktree or service to the command. Command 
 - Engine events from the in-process event bus show warnings for `service:failed` (including blocked dependents) and information for `port:reassigned`.
 - Action results show information messages for prepare, start, stop, restart, ports, open, and clean.
 - Engine errors and unexpected failures show an error message with the engine error code when available.
-- Engine diagnostics go to the **Worktree Environment Manager** output channel, never stdout.
+- Engine diagnostics go to the **Grovekeeper** output channel, never stdout.
 
 Results and UI state never include env values or secrets. State comes from engine result types, which already exclude env values.
 

@@ -114,9 +114,9 @@ describe('integration: prepareWorktree', () => {
       expect(await fs.realpath(nodeModules)).toBe(mainNodeModules);
 
       const generated = await fs.readFile(path.join(agent, '.env.worktree.local'), 'utf8');
-      expect(generated).toContain('WORKTREE_MANAGER_WORKTREE_ID=');
-      expect(generated).toContain('WORKTREE_MANAGER_FRONTEND_PORT=');
-      expect(generated).toContain('WORKTREE_MANAGER_BACKEND_PORT=');
+      expect(generated).toContain('GROVEKEEPER_WORKTREE_ID=');
+      expect(generated).toContain('GROVEKEEPER_FRONTEND_PORT=');
+      expect(generated).toContain('GROVEKEEPER_BACKEND_PORT=');
       expect(generated).toContain('VITE_PORT=');
       expect(generated).toContain('API_PORT=');
       if (process.platform !== 'win32') {
@@ -198,10 +198,10 @@ describe('integration: prepareWorktree', () => {
 
     const generated = await fs.readFile(path.join(agent, '.env.worktree.local'), 'utf8');
     expect(generated).not.toMatch(/^PORT=/m);
-    expect(generated).toMatch(/^WORKTREE_MANAGER_WEB_PORT="\d+"$/m);
-    expect(generated).toMatch(/^WORKTREE_MANAGER_API_PORT="\d+"$/m);
+    expect(generated).toMatch(/^GROVEKEEPER_WEB_PORT="\d+"$/m);
+    expect(generated).toMatch(/^GROVEKEEPER_API_PORT="\d+"$/m);
     expect(result.environment.generatedEnvVariables).not.toContain('PORT');
-    expect(result.environment.generatedEnvVariables).toContain('WORKTREE_MANAGER_WEB_PORT');
+    expect(result.environment.generatedEnvVariables).toContain('GROVEKEEPER_WEB_PORT');
     expect(result.environment.gitExcludeUpdated).toBe(true);
     expect(result.ports.map((allocation) => allocation.port).sort()).toEqual([base, base + 1]);
 
@@ -218,12 +218,12 @@ describe('integration: prepareWorktree', () => {
         // WAL files may not exist.
       }
     }
-    const logDir = path.join(repo.mainPath, '.git', 'worktree-manager', 'logs');
+    const logDir = path.join(repo.mainPath, '.git', 'grovekeeper', 'logs');
     const logEntries = await fs.readdir(logDir, { recursive: true }).catch(() => []);
     expect(logEntries).toEqual([]);
 
     // overwrite: true replaces existing target files on the next prepare.
-    const configPath = path.join(agent, '.worktree-manager.json');
+    const configPath = path.join(agent, '.grovekeeper.json');
     const config = JSON.parse(await fs.readFile(configPath, 'utf8')) as {
       environment: { overwrite: boolean };
     };

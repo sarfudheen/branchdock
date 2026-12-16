@@ -32,7 +32,7 @@ const port = Number(
   0,
 );
 const host = '127.0.0.1';
-const name = process.env.WORKTREE_MANAGER_SERVICE_NAME ?? 'service';
+const name = process.env.GROVEKEEPER_SERVICE_NAME ?? 'service';
 
 const server = http.createServer((req, res) => {
   if (req.url === '/health') {
@@ -142,8 +142,8 @@ export async function createTestRepo(): Promise<TestRepo> {
 }
 
 export async function writeCommitConfig(repo: TestRepo, config: unknown): Promise<void> {
-  await repo.writeFile('.worktree-manager.json', `${JSON.stringify(config, null, 2)}\n`);
-  await repo.commitAll('add worktree-manager config');
+  await repo.writeFile('.grovekeeper.json', `${JSON.stringify(config, null, 2)}\n`);
+  await repo.commitAll('add grovekeeper config');
 }
 
 export async function createMainNodeModules(repo: TestRepo): Promise<void> {
@@ -228,7 +228,7 @@ export async function markMainVerified(repo: TestRepo, engine: WorktreeEnvironme
   const commonDir = await commonDirOf(repo);
   const detection = await detectPackageManager(repo.mainPath, 'auto');
   const fingerprint = await computeDependencyFingerprint(repo.mainPath, detection);
-  const driver = await openNodeSqliteDriver(path.join(commonDir, 'worktree-manager', 'state.db'), {
+  const driver = await openNodeSqliteDriver(path.join(commonDir, 'grovekeeper', 'state.db'), {
     pragmas: STATE_PRAGMAS,
   });
   try {
@@ -253,5 +253,5 @@ export async function markMainVerified(repo: TestRepo, engine: WorktreeEnvironme
 }
 
 export async function stateDbPath(repo: TestRepo): Promise<string> {
-  return path.join(await commonDirOf(repo), 'worktree-manager', 'state.db');
+  return path.join(await commonDirOf(repo), 'grovekeeper', 'state.db');
 }

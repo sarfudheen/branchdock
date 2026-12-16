@@ -1,5 +1,5 @@
 {
-  "name": "worktree-environment-manager",
+  "name": "grovekeeper",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "typecheck": "corepack pnpm --filter @worktree-manager/core build && corepack pnpm -r --if-present typecheck",
+    "typecheck": "corepack pnpm --filter @grovekeeper/core build && corepack pnpm -r --if-present typecheck",
     "build": "corepack pnpm -r --if-present build",
     "test": "vitest run",
     "test:watch": "vitest",

@@ -1,4 +1,4 @@
-import type { Logger, LogFields } from '@worktree-manager/core';
+import type { Logger, LogFields } from '@grovekeeper/core';
 
 export interface OutputSink {
   appendLine(line: string): void;

@@ -4,7 +4,7 @@ import type {
   ServiceStatus,
   Worktree,
   WorktreeEnvironmentStatus,
-} from '@worktree-manager/core';
+} from '@grovekeeper/core';
 
 export interface ServiceView {
   name: string;

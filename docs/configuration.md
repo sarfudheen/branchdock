@@ -1,6 +1,6 @@
 # Configuration
 
-The engine reads `.worktree-manager.json` from the root of the worktree being prepared. If the file is missing, all defaults apply (zero-config). Commit the file to share it with every worktree.
+The engine reads `.grovekeeper.json` from the root of the worktree being prepared. If the file is missing, all defaults apply (zero-config). Commit the file to share it with every worktree.
 
 The schema is defined in `packages/core/src/configuration/schema.ts` with Zod. Unknown keys are rejected, so typos fail with a clear error.
 
@@ -46,7 +46,7 @@ The schema is defined in `packages/core/src/configuration/schema.ts` with Zod. U
 }
 ```
 
-This file is also at `examples/worktree-manager.json`.
+This file is also at `examples/grovekeeper.json`.
 
 ## 2. Top-level fields
 
@@ -166,22 +166,22 @@ The generated file (default `.env.worktree.local`) contains:
 
 | Variable | Value |
 | --- | --- |
-| `WORKTREE_MANAGER_WORKTREE_ID` | Worktree ID, for example `wt_1a2b3c4d5e6f7a8b` |
-| `WORKTREE_MANAGER_WORKTREE_PATH` | Canonical worktree path |
-| `WORKTREE_MANAGER_BRANCH` | Branch name, or empty when detached |
-| `WORKTREE_MANAGER_GENERATED_AT` | ISO-8601 timestamp |
-| `WORKTREE_MANAGER_<SERVICE>_PORT` | Allocated port for each service, with the service name in upper snake case (for example `WORKTREE_MANAGER_FRONTEND_PORT="4201"`) |
+| `GROVEKEEPER_WORKTREE_ID` | Worktree ID, for example `wt_1a2b3c4d5e6f7a8b` |
+| `GROVEKEEPER_WORKTREE_PATH` | Canonical worktree path |
+| `GROVEKEEPER_BRANCH` | Branch name, or empty when detached |
+| `GROVEKEEPER_GENERATED_AT` | ISO-8601 timestamp |
+| `GROVEKEEPER_<SERVICE>_PORT` | Allocated port for each service, with the service name in upper snake case (for example `GROVEKEEPER_FRONTEND_PORT="4201"`) |
 | `<portVariable>` | Allocated port for a service, written only when that variable name is used by exactly one service |
 
 Example with `frontend` and `backend`, both with `portVariable: "PORT"`:
 
 ```dotenv
-WORKTREE_MANAGER_WORKTREE_ID="wt_1a2b3c4d5e6f7a8b"
-WORKTREE_MANAGER_WORKTREE_PATH="/code/app-agent-a"
-WORKTREE_MANAGER_BRANCH="feature/auth"
-WORKTREE_MANAGER_FRONTEND_PORT="4201"
-WORKTREE_MANAGER_BACKEND_PORT="3001"
-WORKTREE_MANAGER_GENERATED_AT="2026-12-16T10:00:00.000Z"
+GROVEKEEPER_WORKTREE_ID="wt_1a2b3c4d5e6f7a8b"
+GROVEKEEPER_WORKTREE_PATH="/code/app-agent-a"
+GROVEKEEPER_BRANCH="feature/auth"
+GROVEKEEPER_FRONTEND_PORT="4201"
+GROVEKEEPER_BACKEND_PORT="3001"
+GROVEKEEPER_GENERATED_AT="2026-12-16T10:00:00.000Z"
 ```
 
 Because both services use `PORT`, no shared `PORT=` entry is written. Each service process still receives its own `PORT` value in its environment (`4201` for frontend, `3001` for backend).
@@ -256,7 +256,7 @@ No file. The defaults from sections 2–4 apply. Services are discovered from pa
 Validation errors are reported as `WorktreeManagerError` with code `CONFIG_INVALID`. The message lists one line per issue with the field path:
 
 ```text
-Invalid .worktree-manager.json:
+Invalid .grovekeeper.json:
   - services.0.portRange: Unknown port range "api". Add it to ports.ranges or use one of: frontend, backend, debug, default.
   - services.1.dependsOn: Service dependency cycle: backend -> frontend -> backend.
 ```

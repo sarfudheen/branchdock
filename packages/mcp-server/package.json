@@ -1,8 +1,8 @@
 {
-  "name": "@worktree-manager/mcp-server",
+  "name": "@grovekeeper/mcp-server",
   "version": "0.1.0",
   "private": true,
-  "description": "Model Context Protocol server (stdio) for the Worktree Environment Manager.",
+  "description": "Model Context Protocol server (stdio) for the Grovekeeper.",
   "type": "module",
   "bin": {
     "gk-mcp": "./dist/index.js"
@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
-    "@worktree-manager/core": "workspace:*",
+    "@grovekeeper/core": "workspace:*",
     "zod": "^4.6.7"
   }
 }

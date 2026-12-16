@@ -235,8 +235,8 @@ describe('CLI end-to-end', () => {
     expect(services.find((service) => service.name === 'api')?.port).toBe(base + 10);
 
     const envFile = await fs.readFile(path.join(agent, '.env.worktree.local'), 'utf8');
-    expect(envFile).toContain(`WORKTREE_MANAGER_WEB_PORT="${base}"`);
-    expect(envFile).toContain(`WORKTREE_MANAGER_API_PORT="${base + 10}"`);
+    expect(envFile).toContain(`GROVEKEEPER_WEB_PORT="${base}"`);
+    expect(envFile).toContain(`GROVEKEEPER_API_PORT="${base + 10}"`);
 
     const again = await runCli(['prepare', '--path', agent, '--json'], repo.mainPath);
     expect(again.code).toBe(0);
@@ -609,7 +609,7 @@ describe('CLI end-to-end', () => {
     await repo.git(['worktree', 'remove', '--force', agent]);
 
     const { DatabaseSync } = await import('node:sqlite');
-    const dbPath = path.join(repo.mainPath, '.git', 'worktree-manager', 'state.db');
+    const dbPath = path.join(repo.mainPath, '.git', 'grovekeeper', 'state.db');
     const db = new DatabaseSync(dbPath);
     try {
       db.exec('PRAGMA busy_timeout = 5000');

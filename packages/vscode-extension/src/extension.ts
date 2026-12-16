@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { createEventBus, createWorktreeEnvironmentEngine } from '@worktree-manager/core';
+import { createEventBus, createWorktreeEnvironmentEngine } from '@grovekeeper/core';
 import {
   WorktreeController,
   type ControllerHost,
@@ -26,7 +26,7 @@ async function pickQuick(
 }
 
 export async function activate(context: vscode.ExtensionContext): Promise<void> {
-  const output = vscode.window.createOutputChannel('Worktree Environment Manager');
+  const output = vscode.window.createOutputChannel('Grovekeeper');
   const events = createEventBus();
   const engine = createWorktreeEnvironmentEngine({
     logger: createOutputLogger(output),
@@ -86,7 +86,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   const controller = new WorktreeController(engine, host, { events });
   treeProvider = new WorktreeTreeProvider(controller);
   dashboard = new DashboardPanel(controller);
-  const treeView = vscode.window.createTreeView('worktreeManager.worktrees', {
+  const treeView = vscode.window.createTreeView('grovekeeper.worktrees', {
     treeDataProvider: treeProvider,
     showCollapseAll: true,
   });
@@ -105,27 +105,27 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
   };
 
   const commandHandlers: [string, (...args: unknown[]) => unknown][] = [
-    ['worktreeManager.discover', () => controller.discover()],
-    ['worktreeManager.refresh', () => controller.discover()],
-    ['worktreeManager.openDashboard', () => openDashboard()],
-    ['worktreeManager.prepare', (arg) => controller.runPrepare(commandTarget(arg).worktreePath)],
+    ['grovekeeper.discover', () => controller.discover()],
+    ['grovekeeper.refresh', () => controller.discover()],
+    ['grovekeeper.openDashboard', () => openDashboard()],
+    ['grovekeeper.prepare', (arg) => controller.runPrepare(commandTarget(arg).worktreePath)],
     [
-      'worktreeManager.prepareAndStart',
+      'grovekeeper.prepareAndStart',
       (arg) => controller.runPrepareAndStart(commandTarget(arg).worktreePath),
     ],
-    ['worktreeManager.start', (arg) => controller.runStart(commandTarget(arg).worktreePath)],
-    ['worktreeManager.stop', (arg) => controller.runStop(commandTarget(arg).worktreePath)],
-    ['worktreeManager.restart', (arg) => controller.runRestart(commandTarget(arg).worktreePath)],
-    ['worktreeManager.showPorts', (arg) => controller.runShowPorts(commandTarget(arg).worktreePath)],
+    ['grovekeeper.start', (arg) => controller.runStart(commandTarget(arg).worktreePath)],
+    ['grovekeeper.stop', (arg) => controller.runStop(commandTarget(arg).worktreePath)],
+    ['grovekeeper.restart', (arg) => controller.runRestart(commandTarget(arg).worktreePath)],
+    ['grovekeeper.showPorts', (arg) => controller.runShowPorts(commandTarget(arg).worktreePath)],
     [
-      'worktreeManager.openApplication',
+      'grovekeeper.openApplication',
       (arg) => {
         const target = commandTarget(arg);
         return controller.runOpenApplication(target.worktreePath, target.serviceName);
       },
     ],
-    ['worktreeManager.showLogs', (arg) => showLogs(commandTarget(arg))],
-    ['worktreeManager.clean', () => controller.cleanStale()],
+    ['grovekeeper.showLogs', (arg) => showLogs(commandTarget(arg))],
+    ['grovekeeper.clean', () => controller.cleanStale()],
   ];
 
   const disposables: vscode.Disposable[] = [

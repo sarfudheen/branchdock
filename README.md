@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="packages/vscode-extension/media/logo.png" alt="Grovekeeper icon" width="88" />
+</p>
+
 # Grovekeeper
 
 A development environment orchestrator for Git worktrees and AI coding agents.

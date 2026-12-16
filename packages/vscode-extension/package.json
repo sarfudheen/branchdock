@@ -5,6 +5,7 @@
   "version": "0.1.0",
   "private": true,
   "publisher": "grovekeeper",
+  "icon": "media/logo.png",
   "engines": {
     "vscode": "^1.121.0"
   },

@@ -14,6 +14,7 @@ describe('VS Code extension packaging', () => {
       main: string;
       engines: { vscode: string };
       publisher: string;
+      icon: string;
       contributes: { commands: unknown[] };
     };
 
@@ -24,6 +25,7 @@ describe('VS Code extension packaging', () => {
     expect(pkg.main).toBe('./dist/extension.js');
     expect(pkg.engines.vscode).toBe('^1.121.0');
     expect(pkg.publisher).toBe('grovekeeper');
+    expect(pkg.icon).toBe('media/logo.png');
     expect(pkg.contributes.commands).toHaveLength(12);
   });
 
@@ -38,6 +40,7 @@ describe('VS Code extension packaging', () => {
   it('ships only the runtime bundle and assets', async () => {
     await expect(fs.access(path.join(packageDir, '.vscodeignore'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(packageDir, 'media/icon.svg'))).resolves.toBeUndefined();
+    await expect(fs.access(path.join(packageDir, 'media/logo.png'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(packageDir, 'dist/extension.js'))).resolves.toBeUndefined();
     await expect(fs.access(path.join(packageDir, 'dist/extension.js.map'))).resolves.toBeUndefined();
   });

@@ -5,6 +5,7 @@
 !dist/extension.js.map
 !media/
 !media/icon.svg
+!media/logo.png
 !package.json
 !README.md
 !CHANGELOG.md

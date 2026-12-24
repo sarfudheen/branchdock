@@ -300,6 +300,7 @@ function renderServicesTab(
   }
 
   const pinnedServices = view.services.filter((service) => pinnedSet.has(service.name));
+  const unpinnedServices = view.services.filter((service) => !pinnedSet.has(service.name));
   const stackSection =
     pinnedServices.length > 0
       ? `<section class="stack-section">
@@ -310,14 +311,20 @@ function renderServicesTab(
         ? `<div class="stack-tip">Tip: Click <strong>☆</strong> on the services you run daily (e.g. backend + frontend) to pin them into <strong>★ My Stack</strong> for 1-click launching.</div>`
         : '';
 
-  const items = groupServices(view.services, groupingMode);
+  if (unpinnedServices.length === 0) {
+    return `${controlsBar}\n${stackSection}`;
+  }
+
+  const items = groupServices(unpinnedServices, groupingMode);
   const hasGroups = items.some((item) => item.kind === 'group');
+  const otherTitle =
+    pinnedServices.length > 0 ? 'Other Services' : hasGroups ? 'All Services' : 'Services';
   if (!hasGroups) {
     return `${controlsBar}
 ${stackSection}
 <section class="all-section">
-<div class="section-head"><span class="section-title">Services</span><span class="pill pill-muted">${view.services.length}</span></div>
-<div class="svc-list">${view.services.map((service) => renderServiceRow(view, service, pinnedSet)).join('\n')}</div>
+<div class="section-head"><span class="section-title">${otherTitle}</span><span class="pill pill-muted">${unpinnedServices.length}</span></div>
+<div class="svc-list">${unpinnedServices.map((service) => renderServiceRow(view, service, pinnedSet)).join('\n')}</div>
 </section>`;
   }
 
@@ -357,7 +364,7 @@ ${stackSection}
   return `${controlsBar}
 ${stackSection}
 <section class="all-section">
-<div class="section-head"><span class="section-title">All Services</span><span class="pill pill-muted">${view.services.length}</span></div>
+<div class="section-head"><span class="section-title">${otherTitle}</span><span class="pill pill-muted">${unpinnedServices.length}</span></div>
 ${blocks.join('\n')}
 </section>`;
 }
@@ -420,6 +427,126 @@ ${
   <div class="section-head"><span class="section-title">All Reserved Ports Across Worktrees</span><span class="pill pill-muted">${globalAllocated.length}</span></div>
   <div class="port-tag-list">${globalAllocated.length > 0 ? globalAllocated.join('') : '<span class="muted">None allocated yet.</span>'}</div>
 </div>
+</div>`;
+}
+
+function renderOverallTab(allWorktrees: readonly WorktreeView[], selectedPath: string): string {
+  const configured = allWorktrees.filter((wt) => wt.serviceCount > 0 || wt.lastError !== null || wt.statusError !== null);
+  const unconfigured = allWorktrees.filter((wt) => wt.serviceCount === 0 && wt.lastError === null && wt.statusError === null);
+  const totalServices = configured.reduce((sum, wt) => sum + wt.serviceCount, 0);
+  const totalRunning = configured.reduce((sum, wt) => sum + wt.runningCount, 0);
+
+  const ordered = [...configured].sort((a, b) => {
+    if (b.runningCount !== a.runningCount) { return b.runningCount - a.runningCount; }
+    if (a.path === selectedPath) { return -1; }
+    if (b.path === selectedPath) { return 1; }
+    if (a.isCurrent !== b.isCurrent) { return a.isCurrent ? -1 : 1; }
+    return (a.branch ?? a.path).localeCompare(b.branch ?? b.path);
+  });
+
+  const cards = ordered
+    .map((wt) => {
+      const label = escapeHtml(wt.branch ?? wt.path);
+      const isSelected = wt.path === selectedPath;
+      const rows = wt.services
+        .map((svc) => {
+          const isRunning = svc.runtime === 'running' || svc.runtime === 'starting';
+          const dotColor =
+            svc.runtime === 'running'
+              ? 'var(--vscode-testing-iconPassed, #3fb950)'
+              : svc.runtime === 'failed'
+                ? 'var(--vscode-errorForeground, #f85149)'
+                : svc.runtime === 'starting'
+                  ? 'var(--vscode-editorWarning-foreground, #d29922)'
+                  : 'var(--vscode-descriptionForeground)';
+          const statusClass =
+            svc.runtime === 'running'
+              ? 'status-ok'
+              : svc.runtime === 'failed'
+                ? 'status-err'
+                : svc.runtime === 'starting'
+                  ? 'status-warn'
+                  : 'status-muted';
+          const firstUrl = svc.urls[0];
+          const endpoint =
+            isRunning && firstUrl !== undefined
+              ? actionButton(firstUrl, 'open', wt.path, {
+                  serviceName: svc.name,
+                  variant: 'link',
+                  size: 'sm',
+                  icon: 'external',
+                })
+              : svc.port !== null
+                ? `<span class="port-chip">:${svc.port}</span>`
+                : '<span class="muted">—</span>';
+          const toggleBtn = isRunning
+            ? actionButton('Stop', 'stop', wt.path, { serviceNames: [svc.name], variant: 'danger', size: 'sm', icon: 'stop' })
+            : actionButton('Start', 'start', wt.path, { serviceNames: [svc.name], variant: 'secondary', size: 'sm', icon: 'play' });
+          return `<div class="ov-svc-row">
+  <div class="ov-svc-main">
+    <span class="dot" style="background:${dotColor}"></span>
+    <strong>${escapeHtml(svc.name)}</strong>
+    <span class="chip-dir">${escapeHtml(svc.directory)}</span>
+    <span class="status ${statusClass}">${escapeHtml(svc.runtime)}</span>
+  </div>
+  <div class="ov-svc-right">
+    ${endpoint}
+    ${toggleBtn}
+    ${actionButton('Terminal', 'openTerminal', wt.path, { serviceName: svc.name, variant: 'ghost', size: 'sm', icon: 'terminal' })}
+  </div>
+</div>`;
+        })
+        .join('\n');
+
+      const wtActions = [
+        isSelected ? '<span class="pill pill-accent">viewing</span>' : actionButton('Inspect', 'selectWorktree', wt.path, { variant: 'ghost', size: 'sm' }),
+        wt.runningCount > 0 ? actionButton(`Stop (${wt.runningCount})`, 'stop', wt.path, { variant: 'danger', size: 'sm', icon: 'stop' }) : '',
+        wt.runningCount < wt.serviceCount ? actionButton('Start All', 'start', wt.path, { variant: 'secondary', size: 'sm', icon: 'play' }) : '',
+      ]
+        .filter((part) => part.length > 0)
+        .join(' ');
+
+      return `<div class="ov-card${wt.runningCount > 0 ? ' is-live' : ''}">
+  <div class="ov-card-head">
+    <div class="ov-card-title">
+      <strong>${label}</strong>
+      ${wt.isCurrent ? '<span class="pill pill-accent">current</span>' : ''}
+      <span class="pill ${wt.runningCount > 0 ? 'pill-ok' : 'pill-muted'}">${wt.runningCount}/${wt.serviceCount} running</span>
+    </div>
+    <div class="ov-card-actions">${wtActions}</div>
+  </div>
+  ${rows.length > 0 ? `<div class="ov-svc-list">${rows}</div>` : `<div class="muted-sm">No services configured on this branch.</div>`}
+</div>`;
+    })
+    .join('\n');
+
+  const unconfiguredSection =
+    unconfigured.length > 0
+      ? `<details class="service-group">
+<summary><span class="group-title">Unconfigured Worktrees</span> <span class="pill pill-muted">${unconfigured.length}</span></summary>
+<div class="ov-unconf-list">
+${unconfigured
+  .map(
+    (wt) => `<div class="ov-unconf-row">
+  <span>${escapeHtml(wt.branch ?? wt.path)}${wt.isCurrent ? ' (current)' : ''}</span>
+  <div class="ov-card-actions">
+    ${actionButton('Setup Wizard', 'setupWizard', wt.path, { variant: 'secondary', size: 'sm', icon: 'wand' })}
+    ${actionButton('Open', 'selectWorktree', wt.path, { variant: 'ghost', size: 'sm' })}
+  </div>
+</div>`,
+  )
+  .join('\n')}
+</div>
+</details>`
+      : '';
+
+  return `<div class="overall-pane">
+  <div class="section-head">
+    <span class="section-title">All Repository Worktrees &amp; Services</span>
+    <span class="pill ${totalRunning > 0 ? 'pill-ok' : 'pill-muted'}">${totalRunning}/${totalServices} running across ${configured.length} active branch(es)</span>
+  </div>
+  ${ordered.length > 0 ? `<div class="ov-grid">${cards}</div>` : `<div class="empty-box"><span>No worktrees have services configured yet. Open <strong>Setup &amp; Help</strong> to run the guided Setup Wizard.</span></div>`}
+  ${unconfiguredSection}
 </div>`;
 }
 
@@ -797,7 +924,9 @@ function renderSelectedWorkspace(
         }</div>`;
 
   const title = escapeHtml(view.branch ?? view.path);
-  return `<section class="workspace-card" data-worktree-path="${escapeHtml(view.path)}">
+  const totalServicesAll = allWorktrees.reduce((sum, wt) => sum + wt.serviceCount, 0);
+  const defaultTab = view.services.length === 0 ? 'setup' : 'services';
+  return `<section class="workspace-card" data-worktree-path="${escapeHtml(view.path)}" data-default-tab="${defaultTab}">
 <div class="ws-header">
   <div class="ws-title-row"><h2>${title}</h2><span class="badges">${badges}</span></div>
   <p class="path">${subtitle}</p>
@@ -805,23 +934,27 @@ function renderSelectedWorkspace(
 </div>
 ${recovery}
 <div class="tabs" role="tablist">
-  <button type="button" class="tab-btn is-active" data-tab="services">Services (${view.serviceCount})</button>
+  <button type="button" class="tab-btn${defaultTab === 'setup' ? ' is-active' : ''}" data-tab="setup">Setup &amp; Help</button>
+  <button type="button" class="tab-btn${defaultTab === 'services' ? ' is-active' : ''}" data-tab="services">Services (${view.serviceCount})</button>
+  <button type="button" class="tab-btn" data-tab="overall">Overall (${totalServicesAll})</button>
   <button type="button" class="tab-btn" data-tab="ports">Ports &amp; Env</button>
-  <button type="button" class="tab-btn" data-tab="setup">Setup &amp; Help</button>
 </div>
-<div class="tab-panel" data-tab-panel="services">
-  ${renderServicesTab(view, groupingMode, pinnedSet)}
-</div>
-<div class="tab-panel" data-tab-panel="ports" hidden>
-  ${renderPortsEnvTab(view, allWorktrees)}
-</div>
-<div class="tab-panel" data-tab-panel="setup" hidden>
+<div class="tab-panel" data-tab-panel="setup"${defaultTab === 'setup' ? '' : ' hidden'}>
   ${renderOnboardingCard(view)}
   <div class="help-grid">
     <div class="help-item"><strong>Zero-Noise Config</strong><span>All service edits save to <code>.git/branchdock/config.json</code> and apply to every branch without touching <code>git status</code>.</span></div>
     <div class="help-item"><strong>Built-in Terminal Logs</strong><span>Click <b>Terminal</b> on any service to stream live logs inside VS Code's integrated Terminal without popup console windows.</span></div>
     <div class="help-item"><strong>CLI Commands</strong><span>Use <code>bd start</code>, <code>bd status</code>, <code>bd stop</code>, or <code>bd clean</code> from any terminal inside this repo.</span></div>
   </div>
+</div>
+<div class="tab-panel" data-tab-panel="services"${defaultTab === 'services' ? '' : ' hidden'}>
+  ${renderServicesTab(view, groupingMode, pinnedSet)}
+</div>
+<div class="tab-panel" data-tab-panel="overall" hidden>
+  ${renderOverallTab(allWorktrees, view.path)}
+</div>
+<div class="tab-panel" data-tab-panel="ports" hidden>
+  ${renderPortsEnvTab(view, allWorktrees)}
 </div>
 </section>`;
 }
@@ -1036,12 +1169,26 @@ pre { white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow
 .review-svcs { display: flex; flex-wrap: wrap; gap: 6px; }
 .wiz-footer { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid var(--vscode-panel-border); }
 .wiz-footer-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.overall-pane { display: flex; flex-direction: column; gap: 12px; }
+.ov-grid { display: flex; flex-direction: column; gap: 10px; }
+.ov-card { border: 1px solid var(--vscode-panel-border); border-radius: 8px; padding: 10px 12px; background: color-mix(in srgb, var(--vscode-sideBar-background, transparent) 55%, var(--vscode-editor-background)); }
+.ov-card.is-live { border-color: rgba(63,185,80,0.45); }
+.ov-card-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.ov-card-title { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ov-card-actions { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.ov-svc-list { display: flex; flex-direction: column; gap: 5px; }
+.ov-svc-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; border: 1px solid var(--vscode-panel-border); background: var(--vscode-editor-background); }
+.ov-svc-main { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.ov-svc-right { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.ov-unconf-list { display: flex; flex-direction: column; gap: 6px; padding: 4px 10px 10px; }
+.ov-unconf-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--vscode-panel-border); font-size: 0.88em; }
+.ov-unconf-row:last-child { border-bottom: none; }
 `;
 
 const SCRIPT = `
 (function () {
   const api = acquireVsCodeApi();
-  const uiState = Object.assign({ tab: 'services', svcFilter: 'all', svcQuery: '' }, api.getState() || {});
+  const uiState = Object.assign({ tab: '', svcFilter: 'all', svcQuery: '' }, api.getState() || {});
   const saveState = () => api.setState(uiState);
 
   document.addEventListener('click', (event) => {
@@ -1092,14 +1239,19 @@ const SCRIPT = `
   });
 
   const applyTab = () => {
+    const wsCard = document.querySelector('.workspace-card[data-default-tab]');
+    const fallbackTab =
+      wsCard instanceof HTMLElement && wsCard.dataset.defaultTab ? wsCard.dataset.defaultTab : 'services';
+    const desired = uiState.tab || fallbackTab;
+    const validTab = document.querySelector('.tab-btn[data-tab="' + desired + '"]') ? desired : fallbackTab;
     for (const btn of document.querySelectorAll('.tab-btn[data-tab]')) {
       if (btn instanceof HTMLElement) {
-        btn.classList.toggle('is-active', btn.dataset.tab === uiState.tab);
+        btn.classList.toggle('is-active', btn.dataset.tab === validTab);
       }
     }
     for (const panel of document.querySelectorAll('.tab-panel[data-tab-panel]')) {
       if (panel instanceof HTMLElement) {
-        panel.hidden = panel.dataset.tabPanel !== uiState.tab;
+        panel.hidden = panel.dataset.tabPanel !== validTab;
       }
     }
   };

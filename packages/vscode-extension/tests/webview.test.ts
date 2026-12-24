@@ -203,7 +203,7 @@ describe('dashboard webview HTML', () => {
     // Only the running service gets an Open button in the Services tab; failed service does not.
     const servicesTabHtml = html.slice(
       html.indexOf('data-tab-panel="services"'),
-      html.indexOf('data-tab-panel="ports"'),
+      html.indexOf('data-tab-panel="overall"'),
     );
     const openButtons = servicesTabHtml.match(/data-action="open"/g) ?? [];
     expect(openButtons).toHaveLength(1);
@@ -271,5 +271,63 @@ describe('dashboard webview HTML', () => {
     expect(html).toContain('data-wiz-step="3"');
     expect(html).toContain('id="wiz-adopt"');
     expect(html).toContain('data-action="cancelWizard"');
+  });
+
+  it('orders Setup & Help first, renders Overall tab across worktrees, and does not duplicate pinned services', () => {
+    const pinnedOnly = view({
+      isCurrent: true,
+      services: [
+        { ...view().services[0]!, name: 'backend-dev' },
+        { ...view().services[1]!, name: 'frontend-start' },
+      ],
+      serviceCount: 2,
+    });
+    const secondWorktree = view({
+      path: '/repo/feat-auth',
+      branch: 'feat/auth',
+      isCurrent: false,
+      isMain: false,
+      services: [{ ...view().services[0]!, name: 'auth-api', port: 4050 }],
+      serviceCount: 1,
+      runningCount: 1,
+    });
+    const html = renderDashboardHtml(
+      {
+        worktrees: [pinnedOnly, secondWorktree],
+        pinnedServices: ['backend-dev', 'frontend-start'],
+      },
+      options,
+    );
+
+    // Setup & Help tab appears before Services, which appears before Overall, which appears before Ports & Env.
+    const setupIdx = html.indexOf('data-tab="setup"');
+    const servicesIdx = html.indexOf('data-tab="services"');
+    const overallIdx = html.indexOf('data-tab="overall"');
+    const portsIdx = html.indexOf('data-tab="ports"');
+    expect(setupIdx).toBeGreaterThan(-1);
+    expect(setupIdx).toBeLessThan(servicesIdx);
+    expect(servicesIdx).toBeLessThan(overallIdx);
+    expect(overallIdx).toBeLessThan(portsIdx);
+
+    // Services tab renders pinned services once in My Stack and does not repeat them in an all-section below.
+    const servicesPanel = html.slice(
+      html.indexOf('data-tab-panel="services"'),
+      html.indexOf('data-tab-panel="overall"'),
+    );
+    expect(servicesPanel).toContain('★ My Stack');
+    expect(servicesPanel).not.toContain('<section class="all-section">');
+    expect(servicesPanel.match(/data-service-name="backend-dev"/g)?.length).toBeGreaterThan(0);
+    // Toggle pin, copy, remove, edit all target the service once each in a single row.
+    expect(servicesPanel.match(/data-action="togglePin"/g)).toHaveLength(2);
+
+    // Overall tab lists services from both worktrees in one view.
+    const overallPanel = html.slice(
+      html.indexOf('data-tab-panel="overall"'),
+      html.indexOf('data-tab-panel="ports"'),
+    );
+    expect(overallPanel).toContain('All Repository Worktrees &amp; Services');
+    expect(overallPanel).toContain('feat/auth');
+    expect(overallPanel).toContain('auth-api');
+    expect(overallPanel).toContain('backend-dev');
   });
 });

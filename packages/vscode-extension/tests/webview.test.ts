@@ -75,7 +75,7 @@ describe('dashboard webview HTML', () => {
     const state: DashboardState = { worktrees: [hostile] };
     const html = renderDashboardHtml(state, options);
 
-    expect(html).toContain('Quick Help &amp; Workflow');
+    expect(html).toContain('Setup &amp; Help');
     expect(html).toContain('.git/branchdock/config.json');
     expect(html).toContain('Content-Security-Policy');
     expect(html).toContain('script-src &#39;nonce-nonce123&#39;');
@@ -155,11 +155,10 @@ describe('dashboard webview HTML', () => {
     });
     const html = renderDashboardHtml({ worktrees: [discovered] }, options);
     expect(html).toContain('id="wt-select"');
-    expect(html).toContain('Get Started with feature/agent');
+    expect(html).toContain('Interactive Setup Guide — feature/agent');
     expect(html).toContain('data-action="setupWizard"');
     expect(html).toContain('data-action="prepareAndStart"');
     expect(html).toContain('data-action="createConfig"');
-    expect(html).not.toContain('data-action="prepare"');
     expect(html).not.toContain('data-action="restart"');
   });
 
@@ -172,7 +171,7 @@ describe('dashboard webview HTML', () => {
       serviceCount: 2,
     });
     const html = renderDashboardHtml({ worktrees: [groupedView], groupingMode: 'auto' }, options);
-    expect(html).toContain('Grouping: Auto');
+    expect(html).toContain('Grouped');
     expect(html).toContain('<details class="service-group" open>');
     expect(html).toContain('Start Group');
     expect(html).toContain('Stop Group');
@@ -201,9 +200,12 @@ describe('dashboard webview HTML', () => {
     expect(html).toContain('data-action="openWorktreeTerminal"');
     expect(html).toContain('running · healthy');
     expect(html).toContain('Exited with code 1: Missing VITE_PORT');
-    // Only the running service gets an Open button in the workspace; failed service does not.
-    const workspaceHtml = html.slice(html.indexOf('<section class="workspace-card"'));
-    const openButtons = workspaceHtml.match(/data-action="open"/g) ?? [];
+    // Only the running service gets an Open button in the Services tab; failed service does not.
+    const servicesTabHtml = html.slice(
+      html.indexOf('data-tab-panel="services"'),
+      html.indexOf('data-tab-panel="ports"'),
+    );
+    const openButtons = servicesTabHtml.match(/data-action="open"/g) ?? [];
     expect(openButtons).toHaveLength(1);
   });
 
@@ -225,12 +227,49 @@ describe('dashboard webview HTML', () => {
       },
       options,
     );
-    expect(html).toContain('Running now');
+    expect(html).toContain('Live Now');
+    expect(html).toContain('Ports &amp; Env');
+    expect(html).toContain('id="add-svc-form"');
     expect(html).toContain('★ My Stack');
     expect(html).toContain('Start My Stack (2)');
     expect(html).toContain('data-action="togglePin"');
     expect(html).toContain('data-action="editCommand"');
+    expect(html).toContain('data-action="removeService"');
+    expect(html).toContain('data-action="copyText"');
     // Large (5-service) mcp group with 0 running should start collapsed.
     expect(html).toContain('<details class="service-group">\n<summary><span class="group-title">mcp</span>');
+  });
+
+  it('renders the interactive 3-step Setup Wizard when wizard state is active', () => {
+    const html = renderDashboardHtml(
+      {
+        worktrees: [view({ isCurrent: true })],
+        wizard: {
+          worktreePath: '/repo/develop',
+          worktreeLabel: 'develop',
+          configPath: '/repo/.git/branchdock/config.json',
+          dependencyStrategy: 'auto',
+          hasExistingNodeModules: true,
+          candidates: [
+            {
+              name: 'backend-dev',
+              directory: 'backend',
+              command: 'npm run dev',
+              portVariable: 'PORT',
+              dependsOn: [],
+              selected: true,
+            },
+          ],
+        },
+      },
+      options,
+    );
+    expect(html).toContain('id="setup-wizard"');
+    expect(html).toContain('Configure Branchdock for develop');
+    expect(html).toContain('data-wiz-step="1"');
+    expect(html).toContain('data-wiz-step="2"');
+    expect(html).toContain('data-wiz-step="3"');
+    expect(html).toContain('id="wiz-adopt"');
+    expect(html).toContain('data-action="cancelWizard"');
   });
 });

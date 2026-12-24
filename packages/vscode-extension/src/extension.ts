@@ -79,6 +79,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     refreshTree() {
       treeProvider.refresh();
     },
+    openDashboard() {
+      dashboard.show(controller.getDashboardState(), controller.getLogView());
+    },
     updateDashboard(state, logView) {
       dashboard.update(state, logView);
     },
@@ -87,6 +90,9 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
     },
     async openExternal(url) {
       await vscode.env.openExternal(vscode.Uri.parse(url));
+    },
+    async copyText(text) {
+      await vscode.env.clipboard.writeText(text);
     },
     pickWorktree(choices) {
       return pickQuick(

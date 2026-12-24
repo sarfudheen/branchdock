@@ -22,6 +22,8 @@ import {
   type DashboardState,
   type LogView,
   type ServiceGroupingMode,
+  type SetupWizardCandidate,
+  type SetupWizardState,
   type TreeNode,
   type WorktreeView,
 } from './model.js';
@@ -68,9 +70,11 @@ export interface ControllerHost {
   openWorktreeTerminal?(worktreePath: string, label: string): void;
   shouldOpenTerminalOnStart?(): boolean;
   refreshTree(): void;
+  openDashboard?(): void;
   updateDashboard(state: DashboardState, logView: LogView | null): void;
   sendLogs(message: LogsMessage): void;
   openExternal(url: string): Promise<void>;
+  copyText?(text: string): Promise<void>;
   pickWorktree(choices: WorktreeChoice[]): Promise<string | undefined>;
   pickService(choices: ServiceChoice[]): Promise<string | undefined>;
   pickServices?(choices: ServiceChoice[], title?: string): Promise<string[] | undefined>;
@@ -158,6 +162,7 @@ export class WorktreeController {
   private worktrees: Worktree[] = [];
   private currentWorktreePath: string | undefined;
   private selectedWorktreePath: string | undefined;
+  private wizardState: SetupWizardState | null = null;
   private pinnedServices: string[] = [];
   private groupingMode: ServiceGroupingMode = 'auto';
   private statuses = new Map<string, WorktreeEnvironmentStatus>();
@@ -234,6 +239,7 @@ export class WorktreeController {
       groupingMode: this.groupingMode,
       pinnedServices: [...this.pinnedServices],
       ...(selected === undefined ? {} : { selectedWorktreePath: selected }),
+      ...(this.wizardState === null ? {} : { wizard: this.wizardState }),
     };
   }
 
@@ -394,67 +400,166 @@ export class WorktreeController {
       this.host.notify('warning', 'Service command cannot be empty.');
       return;
     }
+    await this.upsertConfiguredService(worktreePath, {
+      name: serviceName,
+      ...(service?.group === undefined ? {} : { group: service.group }),
+      directory: service?.directory ?? '.',
+      command: trimmed,
+      portVariable: service?.portVariable ?? 'PORT',
+      ...(service !== undefined && service.dependsOn.length > 0
+        ? { dependsOn: service.dependsOn }
+        : {}),
+    });
+    this.host.notify('info', `Updated "${serviceName}" command. Click Start/Restart to apply.`);
+  }
 
+  private async resolveWritableConfigPath(worktreePath: string): Promise<string> {
     const localOverridePath = path.join(worktreePath, '.branchdock.json');
-    let targetPath: string | undefined;
     try {
       await fs.access(localOverridePath);
-      targetPath = localOverridePath;
+      return localOverridePath;
     } catch {
-      targetPath = undefined;
+      return resolveRepoConfigPath(worktreePath);
     }
-    if (targetPath === undefined) {
-      try {
-        targetPath = await resolveRepoConfigPath(worktreePath);
-      } catch (error) {
-        this.host.notify('error', formatError(error));
-        return;
-      }
-    }
+  }
 
-    let doc: Record<string, unknown>;
+  private async readConfigDocument(
+    worktreePath: string,
+    targetPath: string,
+  ): Promise<Record<string, unknown>> {
     try {
       const existingText = await fs.readFile(targetPath, 'utf8');
       const parsed: unknown = JSON.parse(existingText);
-      doc =
-        typeof parsed === 'object' && parsed !== null
-          ? (parsed as Record<string, unknown>)
-          : this.buildSeedConfig(worktreePath);
+      if (typeof parsed === 'object' && parsed !== null) {
+        return parsed as Record<string, unknown>;
+      }
     } catch {
-      doc = this.buildSeedConfig(worktreePath);
+      // Fall back to starter/detected seed config.
     }
+    return this.buildSeedConfig(worktreePath);
+  }
 
+  private async upsertConfiguredService(
+    worktreePath: string,
+    entry: {
+      name: string;
+      group?: string;
+      directory: string;
+      command: string;
+      portVariable: string;
+      dependsOn?: string[];
+    },
+  ): Promise<void> {
+    let targetPath: string;
+    try {
+      targetPath = await this.resolveWritableConfigPath(worktreePath);
+    } catch (error) {
+      this.host.notify('error', formatError(error));
+      return;
+    }
+    const doc = await this.readConfigDocument(worktreePath, targetPath);
     const servicesList = Array.isArray(doc['services'])
       ? (doc['services'] as Record<string, unknown>[])
       : [];
-    const targetEntry = servicesList.find((entry) => entry['name'] === serviceName);
-    if (targetEntry !== undefined) {
-      targetEntry['command'] = trimmed;
+    const existing = servicesList.find((item) => item['name'] === entry.name);
+    if (existing !== undefined) {
+      existing['directory'] = entry.directory;
+      existing['command'] = entry.command;
+      existing['portVariable'] = entry.portVariable;
+      if (entry.group !== undefined) {
+        existing['group'] = entry.group;
+      }
     } else {
       servicesList.push({
-        name: serviceName,
-        ...(service?.group === undefined ? {} : { group: service.group }),
-        directory: service?.directory ?? '.',
-        command: trimmed,
-        portVariable: service?.portVariable ?? 'PORT',
-        ...(service !== undefined && service.dependsOn.length > 0
-          ? { dependsOn: service.dependsOn }
+        name: entry.name,
+        ...(entry.group === undefined ? {} : { group: entry.group }),
+        directory: entry.directory,
+        command: entry.command,
+        portVariable: entry.portVariable,
+        ...(entry.dependsOn !== undefined && entry.dependsOn.length > 0
+          ? { dependsOn: entry.dependsOn }
           : {}),
       });
     }
     doc['services'] = servicesList;
-
     try {
       await fs.mkdir(path.dirname(targetPath), { recursive: true });
       await fs.writeFile(targetPath, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
-      this.host.notify(
-        'info',
-        `Updated "${serviceName}" command. Click Start/Restart to apply.`,
-      );
       await this.reload();
     } catch (error) {
       this.host.notify('error', formatError(error));
     }
+  }
+
+  async addService(
+    worktreePath: string,
+    input: { name: string; directory: string; command: string; portVariable: string },
+  ): Promise<void> {
+    const name = input.name.trim();
+    const command = input.command.trim();
+    const directory = input.directory.trim() || '.';
+    const portVariable = input.portVariable.trim() || 'PORT';
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(name)) {
+      this.host.notify(
+        'error',
+        'Service name must start with a letter or digit and use only letters, digits, "-" or "_".',
+      );
+      return;
+    }
+    if (command.length === 0) {
+      this.host.notify('error', 'Service command cannot be empty.');
+      return;
+    }
+    if (!this.pinnedServices.includes(name)) {
+      this.pinnedServices = [...this.pinnedServices, name];
+      await this.saveUiState(worktreePath);
+    }
+    await this.upsertConfiguredService(worktreePath, {
+      name,
+      directory,
+      command,
+      portVariable,
+    });
+    this.host.notify('info', `Added service "${name}" to shared repo config.`);
+  }
+
+  async removeService(worktreePath: string, serviceName: string): Promise<void> {
+    let targetPath: string;
+    try {
+      targetPath = await this.resolveWritableConfigPath(worktreePath);
+    } catch (error) {
+      this.host.notify('error', formatError(error));
+      return;
+    }
+    const doc = await this.readConfigDocument(worktreePath, targetPath);
+    const servicesList = Array.isArray(doc['services'])
+      ? (doc['services'] as Record<string, unknown>[])
+      : [];
+    doc['services'] = servicesList.filter((item) => item['name'] !== serviceName);
+    this.pinnedServices = this.pinnedServices.filter((item) => item !== serviceName);
+    await this.saveUiState(worktreePath);
+    try {
+      await fs.mkdir(path.dirname(targetPath), { recursive: true });
+      await fs.writeFile(targetPath, `${JSON.stringify(doc, null, 2)}\n`, 'utf8');
+      this.host.notify('info', `Removed "${serviceName}" from shared repo config.`);
+      await this.reload();
+    } catch (error) {
+      this.host.notify('error', formatError(error));
+    }
+  }
+
+  async openEnvFile(worktreePath: string): Promise<void> {
+    const envPath = path.join(worktreePath, '.env.worktree.local');
+    try {
+      await fs.access(envPath);
+    } catch {
+      this.host.notify(
+        'warning',
+        'No .env.worktree.local generated yet. Start or prepare this worktree first.',
+      );
+      return;
+    }
+    await this.host.openFile?.(envPath);
   }
 
   private async reload(): Promise<void> {
@@ -567,148 +672,136 @@ export class WorktreeController {
         source: 'config',
       });
     }
-    const candidates = [...byName.values()];
-
-    if (candidates.length === 0) {
-      this.host.notify(
-        'info',
-        'No scripts were auto-detected in this repo. Opening shared repository config so you can add services.',
-      );
-      await this.createConfig(worktreePath);
-      return;
-    }
-
-    if (this.host.pickServices === undefined) {
-      await this.createConfig(worktreePath);
-      return;
-    }
-
+    const rawCandidates = [...byName.values()];
     const existingConfigNames = new Set(loaded.config.services.map((svc) => svc.name));
     const pinnedSet = new Set(this.pinnedServices);
     const isLikelyDefault = (svc: ResolvedServiceDefinition): boolean => {
-      if (pinnedSet.has(svc.name)) {
+      if (pinnedSet.has(svc.name) || existingConfigNames.has(svc.name)) {
         return true;
       }
-      if (existingConfigNames.has(svc.name)) {
-        return true;
-      }
-      if (candidates.length <= 4) {
+      if (rawCandidates.length <= 4) {
         return true;
       }
       const lower = svc.name.toLowerCase();
       return !lower.startsWith('mcp') && (lower.endsWith('-dev') || lower === 'frontend-start');
     };
 
-    const selectedNames = await this.host.pickServices(
-      candidates.map((svc) => ({
-        label: svc.name,
-        description: `${svc.directory === '.' ? 'root' : svc.directory} · ${svc.command}`,
-        name: svc.name,
-        picked: isLikelyDefault(svc),
-      })),
-      `Step 1/3: Select services for ${this.nameFor(worktreePath)}`,
-    );
-    if (selectedNames === undefined || selectedNames.length === 0) {
+    const candidates: SetupWizardCandidate[] = rawCandidates.map((svc) => ({
+      name: svc.name,
+      ...(svc.group === undefined ? {} : { group: svc.group }),
+      directory: svc.directory,
+      command: svc.command,
+      portVariable: svc.portVariable,
+      ...(svc.portRange === undefined ? {} : { portRange: svc.portRange }),
+      dependsOn: [...svc.dependsOn],
+      selected: isLikelyDefault(svc),
+    }));
+
+    const configPath = await this.resolveWritableConfigPath(worktreePath);
+    let hasExistingNodeModules = false;
+    try {
+      await fs.access(path.join(worktreePath, 'node_modules'));
+      hasExistingNodeModules = true;
+    } catch {
+      hasExistingNodeModules = false;
+    }
+
+    this.selectedWorktreePath = worktreePath;
+    this.wizardState = {
+      worktreePath,
+      worktreeLabel: this.nameFor(worktreePath),
+      configPath,
+      dependencyStrategy: loaded.config.dependencyStrategy,
+      hasExistingNodeModules,
+      candidates,
+    };
+    this.host.openDashboard?.();
+    this.publish();
+  }
+
+  cancelSetupWizard(): void {
+    if (this.wizardState !== null) {
+      this.wizardState = null;
+      this.publish();
+    }
+  }
+
+  async completeSetupWizard(
+    worktreePath: string,
+    payload: {
+      dependencyStrategy: DependencyStrategy;
+      adoptExisting: boolean;
+      launchMode: 'save' | 'prepare' | 'start';
+      services: {
+        name: string;
+        group?: string;
+        directory: string;
+        command: string;
+        portVariable: string;
+        portRange?: string;
+        dependsOn?: string[];
+      }[];
+    },
+  ): Promise<void> {
+    if (payload.services.length === 0) {
+      this.host.notify('warning', 'Select at least one service before saving.');
       return;
     }
 
-    let strategy: DependencyStrategy = loaded.config.dependencyStrategy;
-    if (this.host.pickOption !== undefined) {
-      const pickedStrategy = await this.host.pickOption(
-        [
-          {
-            label: 'Auto (Recommended)',
-            description: 'Symlinks node_modules when lockfiles match; cached install otherwise',
-            value: 'auto',
-          },
-          {
-            label: 'Always Symlink',
-            description: 'Instant; links node_modules directly to main worktree',
-            value: 'symlink',
-          },
-          {
-            label: 'Isolated Cached Install',
-            description: 'Separate node_modules per worktree using package manager cache',
-            value: 'cached-install',
-          },
-        ],
-        'Step 2/3: Choose how dependencies (node_modules) are prepared across worktrees',
-      );
-      if (pickedStrategy === undefined) {
-        return;
-      }
-      strategy = pickedStrategy as DependencyStrategy;
-    }
-
-    const selectedSet = new Set(selectedNames);
-    const selectedDefs = candidates.filter((svc) => selectedSet.has(svc.name));
-    const localOverridePath = path.join(worktreePath, '.branchdock.json');
-    let targetPath: string | undefined;
-    try {
-      await fs.access(localOverridePath);
-      targetPath = localOverridePath;
-    } catch {
-      targetPath = undefined;
-    }
-    if (targetPath === undefined) {
-      targetPath = await resolveRepoConfigPath(worktreePath);
-    }
-
+    const loaded = await loadWorktreeConfig(worktreePath);
+    const targetPath = await this.resolveWritableConfigPath(worktreePath);
+    const selectedSet = new Set(payload.services.map((s) => s.name));
     const configPayload = {
-      dependencyStrategy: strategy,
+      dependencyStrategy: payload.dependencyStrategy,
       ports: loaded.config.ports,
-      services: selectedDefs.map((svc) => ({
-        name: svc.name,
-        ...(svc.group === undefined ? {} : { group: svc.group }),
-        directory: svc.directory,
-        command: svc.command,
-        portVariable: svc.portVariable,
-        ...(svc.portRange === undefined ? {} : { portRange: svc.portRange }),
-        ...(svc.dependsOn.length === 0 ? {} : { dependsOn: svc.dependsOn.filter((d) => selectedSet.has(d)) }),
-      })),
+      services: payload.services.map((svc) => {
+        const deps = (svc.dependsOn ?? []).filter((d) => selectedSet.has(d));
+        return {
+          name: svc.name,
+          ...(svc.group === undefined ? {} : { group: svc.group }),
+          directory: svc.directory.trim() || '.',
+          command: svc.command.trim(),
+          portVariable: svc.portVariable.trim() || 'PORT',
+          ...(svc.portRange === undefined ? {} : { portRange: svc.portRange }),
+          ...(deps.length === 0 ? {} : { dependsOn: deps }),
+        };
+      }),
     };
 
-    await fs.mkdir(path.dirname(targetPath), { recursive: true });
-    await fs.writeFile(targetPath, `${JSON.stringify(configPayload, null, 2)}\n`, 'utf8');
+    try {
+      await fs.mkdir(path.dirname(targetPath), { recursive: true });
+      await fs.writeFile(targetPath, `${JSON.stringify(configPayload, null, 2)}\n`, 'utf8');
+    } catch (error) {
+      this.host.notify('error', formatError(error));
+      return;
+    }
+
+    const selectedNames = payload.services.map((s) => s.name);
     this.pinnedServices = [...selectedNames];
     await this.saveUiState(worktreePath);
+    this.wizardState = null;
     this.selectedWorktreePath = worktreePath;
-    await this.reload();
 
-    if (this.host.pickOption !== undefined) {
-      const nextStep = await this.host.pickOption(
-        [
-          {
-            label: 'Setup & Start Services Now',
-            description: `Prepare ${this.nameFor(worktreePath)} and launch ${selectedNames.length} service(s)`,
-            value: 'start',
-          },
-          {
-            label: 'Prepare Environment Only',
-            description: 'Link/install dependencies, allocate ports, and generate .env.worktree.local',
-            value: 'prepare',
-          },
-          {
-            label: 'Open Saved Config (JSON)',
-            description: targetPath,
-            value: 'open',
-          },
-        ],
-        `Step 3/3: Saved ${selectedNames.length} service(s) to shared repo config (ignored by Git)`,
+    if (payload.launchMode === 'prepare') {
+      await this.prepare(
+        worktreePath,
+        payload.adoptExisting ? { adoptExistingDependencies: true } : {},
       );
-      if (nextStep === 'start') {
-        await this.start(worktreePath, selectedNames);
-      } else if (nextStep === 'prepare') {
-        await this.prepare(worktreePath);
-      } else if (nextStep === 'open') {
-        await this.host.openFile?.(targetPath);
-      }
-    } else {
-      this.host.notify(
-        'info',
-        `Saved ${selectedNames.length} service(s) to ${targetPath} (shared across all worktrees).`,
-      );
+      return;
     }
+    if (payload.launchMode === 'start') {
+      await this.prepareAndStart(worktreePath, {
+        serviceNames: selectedNames,
+        ...(payload.adoptExisting ? { adoptExistingDependencies: true } : {}),
+      });
+      return;
+    }
+
+    this.host.notify(
+      'info',
+      `Saved ${selectedNames.length} service(s) to shared config (${targetPath}).`,
+    );
+    await this.reload();
   }
 
   async runOpenTerminal(providedPath?: string, providedService?: string): Promise<void> {
@@ -1272,10 +1365,22 @@ export class WorktreeController {
       this.toggleGrouping();
       return;
     }
+    if (action === 'cancelWizard') {
+      this.cancelSetupWizard();
+      return;
+    }
     if (action === 'togglePin') {
       const name = typeof data['serviceName'] === 'string' ? data['serviceName'] : undefined;
       if (name !== undefined && name.length > 0) {
         await this.togglePin(name);
+      }
+      return;
+    }
+    if (action === 'copyText') {
+      const text = typeof data['text'] === 'string' ? data['text'] : undefined;
+      if (text !== undefined && text.length > 0) {
+        await this.host.copyText?.(text);
+        this.host.notify('info', `Copied to clipboard: ${text}`);
       }
       return;
     }
@@ -1322,6 +1427,54 @@ export class WorktreeController {
         return;
       case 'setupWizard':
         await this.setupWizard(worktreePath);
+        return;
+      case 'completeWizard': {
+        const rawServices = Array.isArray(data['services']) ? data['services'] : [];
+        const parsedServices = rawServices
+          .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+          .map((item) => ({
+            name: readString(item['name']) ?? '',
+            ...(readString(item['group']) === undefined ? {} : { group: readString(item['group']) }),
+            directory: readString(item['directory']) ?? '.',
+            command: readString(item['command']) ?? '',
+            portVariable: readString(item['portVariable']) ?? 'PORT',
+            ...(readString(item['portRange']) === undefined ? {} : { portRange: readString(item['portRange']) }),
+            dependsOn: Array.isArray(item['dependsOn'])
+              ? item['dependsOn'].filter((d): d is string => typeof d === 'string')
+              : [],
+          }))
+          .filter((item) => item.name.length > 0 && item.command.length > 0);
+        const strategyRaw = readString(data['dependencyStrategy']);
+        const strategy: DependencyStrategy =
+          strategyRaw === 'symlink' || strategyRaw === 'cached-install' || strategyRaw === 'install'
+            ? strategyRaw
+            : 'auto';
+        const modeRaw = readString(data['launchMode']);
+        const launchMode: 'save' | 'prepare' | 'start' =
+          modeRaw === 'save' || modeRaw === 'prepare' ? modeRaw : 'start';
+        await this.completeSetupWizard(worktreePath, {
+          dependencyStrategy: strategy,
+          adoptExisting: data['adoptExisting'] === true,
+          launchMode,
+          services: parsedServices,
+        });
+        return;
+      }
+      case 'addService':
+        await this.addService(worktreePath, {
+          name: readString(data['serviceName']) ?? '',
+          directory: readString(data['directory']) ?? '.',
+          command: readString(data['command']) ?? '',
+          portVariable: readString(data['portVariable']) ?? 'PORT',
+        });
+        return;
+      case 'removeService':
+        if (serviceName !== undefined) {
+          await this.removeService(worktreePath, serviceName);
+        }
+        return;
+      case 'openEnvFile':
+        await this.openEnvFile(worktreePath);
         return;
       case 'prepare':
         await this.prepare(worktreePath);

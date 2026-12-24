@@ -40,11 +40,32 @@ export interface WorktreeView {
   statusError: string | null;
 }
 
+export interface SetupWizardCandidate {
+  name: string;
+  group?: string;
+  directory: string;
+  command: string;
+  portVariable: string;
+  portRange?: string;
+  dependsOn: string[];
+  selected: boolean;
+}
+
+export interface SetupWizardState {
+  worktreePath: string;
+  worktreeLabel: string;
+  configPath: string;
+  dependencyStrategy: 'auto' | 'symlink' | 'cached-install' | 'install';
+  hasExistingNodeModules: boolean;
+  candidates: SetupWizardCandidate[];
+}
+
 export interface DashboardState {
   worktrees: WorktreeView[];
   groupingMode?: ServiceGroupingMode;
   pinnedServices?: string[];
   selectedWorktreePath?: string;
+  wizard?: SetupWizardState | null;
 }
 
 export type ServiceGroupingMode = 'auto' | 'configured' | 'none';

@@ -632,7 +632,7 @@ describe('VS Code extension controller', () => {
     );
   }, 60_000);
 
-  it('runs interactive Setup Wizard and saves chosen services and strategy to shared config', async () => {
+  it('opens in-panel Setup Wizard, saves selected services and strategy, and clears wizard state', async () => {
     const repo = cleanup.trackRepo(await createTestRepo());
     await repo.writeFile(
       'backend/package.json',
@@ -642,20 +642,35 @@ describe('VS Code extension controller', () => {
     const agent = await repo.createWorktree('agent-wizard');
     cleanup.trackEngineStop(agent);
     const { fake, controller } = setup(repo);
-    fake.host.pickServices = async (choices) => choices.map((choice) => choice.name);
-    fake.host.pickOption = async (choices) => {
-      if (choices.some((choice) => choice.value === 'symlink')) {
-        return 'symlink';
-      }
-      return 'open';
-    };
-    const openedFiles: string[] = [];
-    fake.host.openFile = async (filePath) => {
-      openedFiles.push(filePath);
+    let openedDashboard = 0;
+    fake.host.openDashboard = () => {
+      openedDashboard += 1;
     };
     await controller.initialize();
 
     await controller.runSetupWizard(agent);
+    expect(openedDashboard).toBe(1);
+    const wizard = fake.dashboard?.state.wizard;
+    expect(wizard?.worktreePath).toBe(agent);
+    expect(wizard?.candidates.map((c) => c.name)).toEqual(['backend-dev']);
+
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'completeWizard',
+      worktreePath: agent,
+      dependencyStrategy: 'symlink',
+      adoptExisting: false,
+      launchMode: 'save',
+      services: [
+        {
+          name: 'backend-dev',
+          directory: 'backend',
+          command: 'npm run dev',
+          portVariable: 'PORT',
+        },
+      ],
+    });
+
     const sharedConfig = path.join(repo.mainPath, '.git', 'branchdock', 'config.json');
     const saved = JSON.parse(await fs.readFile(sharedConfig, 'utf8')) as {
       dependencyStrategy: string;
@@ -664,6 +679,43 @@ describe('VS Code extension controller', () => {
     expect(saved.dependencyStrategy).toBe('symlink');
     expect(saved.services.map((svc) => svc.name)).toEqual(['backend-dev']);
     expect(fake.dashboard?.state.pinnedServices).toEqual(['backend-dev']);
-    expect(openedFiles).toEqual([sharedConfig]);
+    expect(fake.dashboard?.state.wizard).toBeUndefined();
+
+    // Add, remove, and copy actions via dashboard messages.
+    const copied: string[] = [];
+    fake.host.copyText = async (text) => {
+      copied.push(text);
+    };
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'copyText',
+      text: 'http://localhost:3000',
+    });
+    expect(copied).toEqual(['http://localhost:3000']);
+
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'addService',
+      worktreePath: agent,
+      serviceName: 'worker',
+      directory: 'worker',
+      command: 'node index.js',
+      portVariable: 'WORKER_PORT',
+    });
+    const afterAdd = JSON.parse(await fs.readFile(sharedConfig, 'utf8')) as {
+      services: { name: string }[];
+    };
+    expect(afterAdd.services.map((s) => s.name)).toContain('worker');
+
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'removeService',
+      worktreePath: agent,
+      serviceName: 'worker',
+    });
+    const afterRemove = JSON.parse(await fs.readFile(sharedConfig, 'utf8')) as {
+      services: { name: string }[];
+    };
+    expect(afterRemove.services.map((s) => s.name)).not.toContain('worker');
   }, 60_000);
 });

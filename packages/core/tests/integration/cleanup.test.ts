@@ -33,6 +33,22 @@ describe('integration: cleanStaleWorktrees', () => {
   it('stops managed processes, frees ports, and removes state for a deleted worktree', async () => {
     const base = await findFreePortBlock(30);
     const repo = trackRepo(await createTestRepo());
+    const serviceCommand =
+      process.platform === 'win32' ? 'node detached-cwd.mjs' : 'node server.mjs';
+    if (process.platform === 'win32') {
+      await repo.writeFile(
+        'detached-cwd.mjs',
+        [
+          "import os from 'node:os';",
+          "import path from 'node:path';",
+          "import { pathToFileURL } from 'node:url';",
+          "const target = path.resolve('server.mjs');",
+          'process.chdir(os.tmpdir());',
+          'await import(pathToFileURL(target).href);',
+          '',
+        ].join('\n'),
+      );
+    }
     await writeCommitConfig(repo, {
       dependencyStrategy: 'symlink',
       ports: {
@@ -46,7 +62,7 @@ describe('integration: cleanStaleWorktrees', () => {
         {
           name: 'frontend',
           directory: '.',
-          command: 'node server.mjs',
+          command: serviceCommand,
           portVariable: 'VITE_PORT',
           dependsOn: ['backend'],
           healthCheck: { type: 'http', path: '/', intervalMs: 100, timeoutMs: 8000 },
@@ -54,7 +70,7 @@ describe('integration: cleanStaleWorktrees', () => {
         {
           name: 'backend',
           directory: '.',
-          command: 'node server.mjs',
+          command: serviceCommand,
           portVariable: 'API_PORT',
           healthCheck: { type: 'http', path: '/health', intervalMs: 100, timeoutMs: 8000 },
         },

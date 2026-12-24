@@ -1,5 +1,11 @@
+import { promises as fs } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { WorktreeManagerError } from '../../src/errors.js';
+import { DEFAULT_CONFIG } from '../../src/configuration/schema.js';
+import { prepareDependencies } from '../../src/dependencies/manager.js';
+import { createSilentLogger } from '../../src/logging/logger.js';
 import {
   buildInstallCommand,
   selectDependencyStrategy,
@@ -197,5 +203,41 @@ describe('buildInstallCommand', () => {
     expect(
       buildInstallCommand({ packageManager: 'yarn', yarnBerry: true, mode: 'install', hasLockfile: false }),
     ).toEqual({ command: 'yarn', args: ['install'] });
+  });
+});
+
+describe('prepareDependencies adoptExisting', () => {
+  it('adopts a pre-existing node_modules directory only when adoptExisting is true', async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'bd-adopt-'));
+    try {
+      await fs.writeFile(
+        path.join(dir, 'package.json'),
+        JSON.stringify({ name: 'demo', version: '1.0.0' }),
+        'utf8',
+      );
+      await fs.mkdir(path.join(dir, 'node_modules', 'dep'), { recursive: true });
+
+      const baseParams = {
+        targetPath: dir,
+        referencePath: dir,
+        targetRow: null,
+        referenceRow: null,
+        config: DEFAULT_CONFIG,
+        requested: 'auto' as const,
+        force: false,
+        logger: createSilentLogger(),
+      };
+
+      await expect(prepareDependencies(baseParams)).rejects.toMatchObject({
+        code: 'DEPENDENCY_CONFLICT',
+      });
+
+      const adopted = await prepareDependencies({ ...baseParams, adoptExisting: true });
+      expect(adopted.nodeModulesKind).toBe('pre-existing');
+      expect(adopted.result.status).toBe('already-satisfied');
+      expect(adopted.result.decision.rationale).toContain('Adopting pre-existing node_modules');
+    } finally {
+      await fs.rm(dir, { recursive: true, force: true });
+    }
   });
 });

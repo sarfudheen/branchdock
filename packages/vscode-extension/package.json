@@ -61,7 +61,7 @@
       },
       {
         "command": "branchdock.prepare",
-        "title": "Prepare Environment",
+        "title": "Re-prepare Environment",
         "category": "Branchdock",
         "icon": "$(gear)"
       },
@@ -112,12 +112,52 @@
         "title": "Clean Stale Environments",
         "category": "Branchdock",
         "icon": "$(trash)"
+      },
+      {
+        "command": "branchdock.createConfig",
+        "title": "Edit Repository Config",
+        "category": "Branchdock",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "branchdock.setupWizard",
+        "title": "Setup Guide & Wizard",
+        "category": "Branchdock",
+        "icon": "$(wand)"
+      },
+      {
+        "command": "branchdock.toggleGrouping",
+        "title": "Toggle Service Grouping",
+        "category": "Branchdock",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "branchdock.openTerminal",
+        "title": "Open Service in Terminal",
+        "category": "Branchdock",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "branchdock.openWorktreeTerminal",
+        "title": "Open Worktree Shell",
+        "category": "Branchdock",
+        "icon": "$(terminal-bash)"
       }
     ],
+    "configuration": {
+      "title": "Branchdock",
+      "properties": {
+        "branchdock.openTerminalOnStart": {
+          "type": "boolean",
+          "default": true,
+          "description": "Automatically open VS Code integrated terminal log tabs when starting up to 4 services."
+        }
+      }
+    },
     "menus": {
       "view/title": [
         {
-          "command": "branchdock.discover",
+          "command": "branchdock.setupWizard",
           "when": "view == branchdock.worktrees",
           "group": "navigation@1"
         },
@@ -130,48 +170,123 @@
           "command": "branchdock.openDashboard",
           "when": "view == branchdock.worktrees",
           "group": "navigation@3"
+        },
+        {
+          "command": "branchdock.toggleGrouping",
+          "when": "view == branchdock.worktrees",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
         {
-          "command": "branchdock.prepare",
-          "when": "view == branchdock.worktrees && viewItem == worktree",
-          "group": "inline@1"
-        },
-        {
-          "command": "branchdock.prepareAndStart",
-          "when": "view == branchdock.worktrees && viewItem == worktree",
-          "group": "inline@2"
-        },
-        {
           "command": "branchdock.start",
-          "when": "view == branchdock.worktrees && viewItem == worktree",
-          "group": "inline@3"
+          "when": "view == branchdock.worktrees && viewItem == worktreeIdle",
+          "group": "inline@1"
         },
         {
           "command": "branchdock.stop",
-          "when": "view == branchdock.worktrees && viewItem == worktree",
-          "group": "inline@4"
-        },
-        {
-          "command": "branchdock.restart",
-          "when": "view == branchdock.worktrees && viewItem == worktree",
-          "group": "1_lifecycle@1"
-        },
-        {
-          "command": "branchdock.showPorts",
-          "when": "view == branchdock.worktrees && viewItem == worktree",
-          "group": "1_lifecycle@2"
-        },
-        {
-          "command": "branchdock.openApplication",
-          "when": "view == branchdock.worktrees && viewItem == serviceWithUrl",
+          "when": "view == branchdock.worktrees && viewItem == worktreeRunning",
           "group": "inline@1"
         },
         {
-          "command": "branchdock.showLogs",
-          "when": "view == branchdock.worktrees && viewItem =~ /^service/",
+          "command": "branchdock.start",
+          "when": "view == branchdock.worktrees && viewItem =~ /^worktree(Idle|Running)$/",
+          "group": "1_lifecycle@1"
+        },
+        {
+          "command": "branchdock.stop",
+          "when": "view == branchdock.worktrees && viewItem =~ /^worktree(Idle|Running)$/",
+          "group": "1_lifecycle@2"
+        },
+        {
+          "command": "branchdock.restart",
+          "when": "view == branchdock.worktrees && viewItem =~ /^worktree(Idle|Running)$/",
+          "group": "1_lifecycle@3"
+        },
+        {
+          "command": "branchdock.openWorktreeTerminal",
+          "when": "view == branchdock.worktrees && viewItem =~ /^worktree(Idle|Running)$/",
+          "group": "1_lifecycle@4"
+        },
+        {
+          "command": "branchdock.createConfig",
+          "when": "view == branchdock.worktrees && viewItem =~ /^worktree(Idle|Running)$/",
+          "group": "1_lifecycle@5"
+        },
+        {
+          "command": "branchdock.showPorts",
+          "when": "view == branchdock.worktrees && viewItem =~ /^worktree(Idle|Running)$/",
+          "group": "1_lifecycle@6"
+        },
+        {
+          "command": "branchdock.prepare",
+          "when": "view == branchdock.worktrees && viewItem =~ /^worktree(Idle|Running)$/",
+          "group": "2_setup@1"
+        },
+        {
+          "command": "branchdock.start",
+          "when": "view == branchdock.worktrees && viewItem =~ /^serviceStopped(WithUrl)?$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchdock.stop",
+          "when": "view == branchdock.worktrees && viewItem =~ /^serviceRunning(WithUrl)?$/",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchdock.openApplication",
+          "when": "view == branchdock.worktrees && viewItem =~ /^service(Running|Stopped)WithUrl$/",
           "group": "inline@2"
+        },
+        {
+          "command": "branchdock.openTerminal",
+          "when": "view == branchdock.worktrees && viewItem =~ /^service(Running|Stopped)(WithUrl)?$/",
+          "group": "inline@3"
+        },
+        {
+          "command": "branchdock.showLogs",
+          "when": "view == branchdock.worktrees && viewItem =~ /^service(Running|Stopped)(WithUrl)?$/",
+          "group": "1_lifecycle@4"
+        },
+        {
+          "command": "branchdock.start",
+          "when": "view == branchdock.worktrees && viewItem == serviceGroupIdle",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchdock.stop",
+          "when": "view == branchdock.worktrees && viewItem == serviceGroupRunning",
+          "group": "inline@1"
+        },
+        {
+          "command": "branchdock.start",
+          "when": "view == branchdock.worktrees && viewItem =~ /^serviceGroup(Idle|Running)$/",
+          "group": "1_lifecycle@1"
+        },
+        {
+          "command": "branchdock.stop",
+          "when": "view == branchdock.worktrees && viewItem =~ /^serviceGroup(Idle|Running)$/",
+          "group": "1_lifecycle@2"
+        },
+        {
+          "command": "branchdock.restart",
+          "when": "view == branchdock.worktrees && viewItem =~ /^serviceGroup(Idle|Running)$/",
+          "group": "1_lifecycle@3"
+        },
+        {
+          "command": "branchdock.start",
+          "when": "view == branchdock.worktrees && viewItem =~ /^service(Running|Stopped)(WithUrl)?$/",
+          "group": "1_lifecycle@1"
+        },
+        {
+          "command": "branchdock.stop",
+          "when": "view == branchdock.worktrees && viewItem =~ /^service(Running|Stopped)(WithUrl)?$/",
+          "group": "1_lifecycle@2"
+        },
+        {
+          "command": "branchdock.restart",
+          "when": "view == branchdock.worktrees && viewItem =~ /^service(Running|Stopped)(WithUrl)?$/",
+          "group": "1_lifecycle@3"
         }
       ]
     }
@@ -179,7 +294,7 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "package": "tsup && vsce package --no-dependencies --allow-missing-repository"
+    "package": "tsup && vsce package --no-dependencies --allow-missing-repository --skip-license"
   },
   "dependencies": {
     "@branchdock/core": "workspace:*"

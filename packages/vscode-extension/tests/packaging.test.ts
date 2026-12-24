@@ -26,7 +26,7 @@ describe('VS Code extension packaging', () => {
     expect(pkg.engines.vscode).toBe('^1.121.0');
     expect(pkg.publisher).toBe('branchdock');
     expect(pkg.icon).toBe('media/logo.png');
-    expect(pkg.contributes.commands).toHaveLength(12);
+    expect(pkg.contributes.commands).toHaveLength(17);
   });
 
   it('keeps vscode external and bundles Core into the CommonJS output', async () => {

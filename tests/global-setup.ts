@@ -11,6 +11,8 @@ async function packageDependencies(packageDir: string): Promise<string[]> {
   return Object.keys(parsed.dependencies ?? {});
 }
 
+const toPosix = (targetPath: string): string => targetPath.replace(/\\/g, '/');
+
 /**
  * Builds the runtime artifacts that end-to-end tests use:
  * Core (ESM + CJS), CLI (ESM), MCP server (ESM), and the VS Code extension
@@ -19,10 +21,10 @@ async function packageDependencies(packageDir: string): Promise<string[]> {
  * Declarations are not cleaned so `pnpm typecheck` output stays in place.
  */
 export default async function setup(): Promise<void> {
-  const coreDir = path.join(repoRoot, 'packages/core');
+  const coreDir = path.join(repoRoot, 'packages', 'core');
   await build({
-    entry: [path.join(coreDir, 'src/index.ts')],
-    outDir: path.join(coreDir, 'dist'),
+    entry: [toPosix(path.join(coreDir, 'src', 'index.ts'))],
+    outDir: toPosix(path.join(coreDir, 'dist')),
     format: ['esm', 'cjs'],
     sourcemap: true,
     silent: true,
@@ -32,8 +34,8 @@ export default async function setup(): Promise<void> {
   for (const name of ['cli', 'mcp-server']) {
     const packageDir = path.join(repoRoot, 'packages', name);
     await build({
-      entry: [path.join(packageDir, 'src/index.ts')],
-      outDir: path.join(packageDir, 'dist'),
+      entry: [toPosix(path.join(packageDir, 'src', 'index.ts'))],
+      outDir: toPosix(path.join(packageDir, 'dist')),
       format: ['esm'],
       sourcemap: true,
       silent: true,
@@ -41,10 +43,10 @@ export default async function setup(): Promise<void> {
     });
   }
 
-  const extensionDir = path.join(repoRoot, 'packages/vscode-extension');
+  const extensionDir = path.join(repoRoot, 'packages', 'vscode-extension');
   await build({
-    entry: [path.join(extensionDir, 'src/extension.ts')],
-    outDir: path.join(extensionDir, 'dist'),
+    entry: [toPosix(path.join(extensionDir, 'src', 'extension.ts'))],
+    outDir: toPosix(path.join(extensionDir, 'dist')),
     format: ['cjs'],
     platform: 'node',
     target: 'node22',

@@ -127,6 +127,26 @@ describe('computeDependencyFingerprint', () => {
     const after = await computeDependencyFingerprint(tempDir, detection);
     expect(after.manifestHash).not.toBe(before.manifestHash);
   });
+
+  it('produces the same fingerprint across LF and CRLF line endings', async () => {
+    await write('package.json', '{\n  "name": "app",\n  "version": "1.0.0"\n}\n');
+    await write('package-lock.json', '{\n  "lockfileVersion": 3\n}\n');
+    const detection = await detectPackageManager(tempDir, 'auto');
+    const lf = await computeDependencyFingerprint(tempDir, detection, {
+      nodeMajor: 24,
+      platform: 'win32',
+      arch: 'x64',
+    });
+
+    await write('package.json', '{\r\n  "name": "app",\r\n  "version": "1.0.0"\r\n}\r\n');
+    await write('package-lock.json', '{\r\n  "lockfileVersion": 3\r\n}\r\n');
+    const crlf = await computeDependencyFingerprint(tempDir, detection, {
+      nodeMajor: 24,
+      platform: 'win32',
+      arch: 'x64',
+    });
+    expect(crlf).toEqual(lf);
+  });
 });
 
 describe('workspace discovery', () => {

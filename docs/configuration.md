@@ -108,6 +108,7 @@ Each service definition has these fields:
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `name` | string | required | Service ID. Letters, digits, `_`, `-`; must start with a letter or digit; max 64 characters. Must be unique. |
+| `group` | string | none | Optional UI group name (e.g. `"mcp"`, `"core"`) used to organize services in the VS Code tree and Dashboard. |
 | `directory` | string | `"."` | Working directory relative to the worktree root. Must stay inside the worktree. |
 | `command` | string | required | Command line. Split into arguments without a shell. Supports `${VAR}` interpolation (section 6). |
 | `portVariable` | string | `"PORT"` | Environment variable that receives the allocated port for this service's process. |

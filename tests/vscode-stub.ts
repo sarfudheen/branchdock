@@ -45,6 +45,15 @@ export interface PanelRecord {
   dispose(): void;
 }
 
+export interface TerminalRecord {
+  name: string;
+  cwd?: string;
+  shown: number;
+  disposed: boolean;
+  dispose(): void;
+  show(preserveFocus?: boolean): void;
+}
+
 export const state = {
   messages: { info: [], warning: [], error: [] } as MessageRecord,
   openedUrls: [] as string[],
@@ -52,6 +61,7 @@ export const state = {
   treeViews: [] as TreeViewRecord[],
   commands: new Map<string, (...args: unknown[]) => unknown>(),
   panels: [] as PanelRecord[],
+  terminals: [] as TerminalRecord[],
 };
 
 let quickPickHandler: QuickPickHandler = () => undefined;
@@ -69,6 +79,7 @@ export function resetStub(): void {
   state.treeViews.length = 0;
   state.commands.clear();
   state.panels.length = 0;
+  state.terminals.length = 0;
   quickPickHandler = () => undefined;
   workspace.workspaceFolders = [];
 }
@@ -103,6 +114,8 @@ export class EventEmitter<T> {
   }
 }
 
+export const ProgressLocation = { Notification: 15, Window: 10, SourceControl: 1 } as const;
+
 export const TreeItemCollapsibleState = { None: 0, Collapsed: 1, Expanded: 2 } as const;
 
 export class TreeItem {
@@ -113,6 +126,7 @@ export class TreeItem {
   tooltip?: string;
   iconPath?: unknown;
   contextValue?: string;
+  command?: { command: string; title: string; arguments?: unknown[] };
 
   constructor(label: string, collapsibleState: number = TreeItemCollapsibleState.None) {
     this.label = label;
@@ -132,6 +146,13 @@ export const Uri = {
       scheme: value.split(':')[0] ?? '',
       fsPath: value,
       toString: () => value,
+    };
+  },
+  file(value: string) {
+    return {
+      scheme: 'file',
+      fsPath: value,
+      toString: () => `file://${value}`,
     };
   },
 };
@@ -230,17 +251,20 @@ export const window = {
     state.treeViews.push(record);
     return record;
   },
-  showInformationMessage(message: string) {
+  showInformationMessage(message: string, ...items: string[]) {
     state.messages.info.push(message);
-    return Promise.resolve(undefined);
+    return Promise.resolve(items.length > 0 ? items[0] : undefined);
   },
-  showWarningMessage(message: string) {
+  showWarningMessage(message: string, ...items: string[]) {
     state.messages.warning.push(message);
-    return Promise.resolve(undefined);
+    return Promise.resolve(items.length > 0 ? items[0] : undefined);
   },
-  showErrorMessage(message: string) {
+  showErrorMessage(message: string, ...items: string[]) {
     state.messages.error.push(message);
-    return Promise.resolve(undefined);
+    return Promise.resolve(items.length > 0 ? items[0] : undefined);
+  },
+  withProgress<T>(_options: unknown, task: () => Promise<T> | T) {
+    return Promise.resolve(task());
   },
   showQuickPick(items: readonly QuickPickEntry[], options?: unknown) {
     return Promise.resolve(quickPickHandler(items, options));
@@ -250,10 +274,44 @@ export const window = {
     state.panels.push(panel);
     return panel;
   },
+  showTextDocument(doc: unknown) {
+    return Promise.resolve(doc);
+  },
+  onDidCloseTerminal(_listener: (term: TerminalRecord) => void) {
+    return { dispose() {} };
+  },
+  createTerminal(options: { name?: string; cwd?: string; pty?: { open?: () => void; close?: () => void } }) {
+    const term: TerminalRecord = {
+      name: options.name ?? 'terminal',
+      cwd: options.cwd,
+      shown: 0,
+      disposed: false,
+      show() {
+        term.shown += 1;
+      },
+      dispose() {
+        term.disposed = true;
+        options.pty?.close?.();
+      },
+    };
+    state.terminals.push(term);
+    options.pty?.open?.();
+    return term;
+  },
 };
 
 export const workspace = {
   workspaceFolders: [] as { uri: { fsPath: string } }[] | undefined,
+  openTextDocument(uri: unknown) {
+    return Promise.resolve({ uri });
+  },
+  getConfiguration(_section?: string) {
+    return {
+      get<T>(_key: string, defaultValue: T): T {
+        return defaultValue;
+      },
+    };
+  },
 };
 
 export function setWorkspaceFolders(paths: readonly string[]): void {

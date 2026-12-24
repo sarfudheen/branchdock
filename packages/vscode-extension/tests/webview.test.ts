@@ -75,6 +75,8 @@ describe('dashboard webview HTML', () => {
     const state: DashboardState = { worktrees: [hostile] };
     const html = renderDashboardHtml(state, options);
 
+    expect(html).toContain('Quick Help &amp; Workflow');
+    expect(html).toContain('.git/branchdock/config.json');
     expect(html).toContain('Content-Security-Policy');
     expect(html).toContain('script-src &#39;nonce-nonce123&#39;');
     expect(html).toContain('<script nonce="nonce123">');
@@ -86,14 +88,15 @@ describe('dashboard webview HTML', () => {
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).toContain('&lt;b&gt;web&lt;/b&gt;');
 
-    for (const action of ['prepare', 'prepareAndStart', 'start', 'stop', 'restart']) {
+    for (const action of ['prepare', 'stop', 'restart', 'createConfig', 'openWorktreeTerminal']) {
       expect(html).toContain(`data-action="${action}"`);
     }
+    expect(html).not.toContain('data-action="start"');
     expect(html).toContain('data-action="open"');
     expect(html).toContain('data-service-name="&lt;b&gt;web&lt;/b&gt;"');
     expect(html).toContain('http://localhost:4200/?x=&quot;y&quot;');
     expect(html).toContain('1/1 running');
-    expect(html).toContain('lockfile fingerprints match');
+    expect(html).toContain('symlink');
   });
 
   it('renders an empty state, hides log panel by default, and renders log content safely', () => {
@@ -129,5 +132,105 @@ describe('dashboard webview HTML', () => {
     expect(html).toContain('data-action="logs"');
     expect(html).toContain('worker');
     expect(html).toContain('4300');
+  });
+
+  it('renders conflict recovery actions when node_modules already exists', () => {
+    const conflicted = view({
+      preparationStatus: 'error',
+      lastError: 'Target worktree already has node_modules (/repo/agent/node_modules). Use force to replace it.',
+    });
+    const html = renderDashboardHtml({ worktrees: [conflicted] }, options);
+    expect(html).toContain('data-action="adoptPrepareAndStart"');
+    expect(html).toContain('data-action="forcePrepareAndStart"');
+  });
+
+  it('renders Setup Wizard & guided onboarding card on unprepared worktrees without clutter', () => {
+    const discovered = view({
+      preparationStatus: 'discovered',
+      dependencyStrategy: null,
+      dependencyRationale: null,
+      services: [],
+      serviceCount: 0,
+      runningCount: 0,
+    });
+    const html = renderDashboardHtml({ worktrees: [discovered] }, options);
+    expect(html).toContain('id="wt-select"');
+    expect(html).toContain('Get Started with feature/agent');
+    expect(html).toContain('data-action="setupWizard"');
+    expect(html).toContain('data-action="prepareAndStart"');
+    expect(html).toContain('data-action="createConfig"');
+    expect(html).not.toContain('data-action="prepare"');
+    expect(html).not.toContain('data-action="restart"');
+  });
+
+  it('renders collapsible service groups with Start Group and Stop Group actions', () => {
+    const groupedView = view({
+      services: [
+        { ...view().services[0]!, name: 'mcp-github-dev', directory: 'mcp/github' },
+        { ...view().services[1]!, name: 'mcp-gitlab-dev', directory: 'mcp/gitlab' },
+      ],
+      serviceCount: 2,
+    });
+    const html = renderDashboardHtml({ worktrees: [groupedView], groupingMode: 'auto' }, options);
+    expect(html).toContain('Grouping: Auto');
+    expect(html).toContain('<details class="service-group" open>');
+    expect(html).toContain('Start Group');
+    expect(html).toContain('Stop Group');
+    expect(html).toContain('data-service-names="mcp-github-dev,mcp-gitlab-dev"');
+  });
+
+  it('renders inline service errors, Terminal/Shell actions, health label, and worktree filter', () => {
+    const mixed = view({
+      isCurrent: true,
+      services: [
+        { ...view().services[0]!, runtime: 'running', health: 'not-applicable', healthy: true },
+        {
+          ...view().services[1]!,
+          runtime: 'failed',
+          health: 'unknown',
+          healthy: false,
+          urls: ['http://localhost:4300'],
+          lastError: 'Exited with code 1: Missing VITE_PORT',
+        },
+      ],
+    });
+    const html = renderDashboardHtml({ worktrees: [mixed] }, options);
+    expect(html).toContain('id="wt-filter"');
+    expect(html).toContain('id="wt-active-only"');
+    expect(html).toContain('data-action="openTerminal"');
+    expect(html).toContain('data-action="openWorktreeTerminal"');
+    expect(html).toContain('running · healthy');
+    expect(html).toContain('Exited with code 1: Missing VITE_PORT');
+    // Only the running service gets an Open button in the workspace; failed service does not.
+    const workspaceHtml = html.slice(html.indexOf('<section class="workspace-card"'));
+    const openButtons = workspaceHtml.match(/data-action="open"/g) ?? [];
+    expect(openButtons).toHaveLength(1);
+  });
+
+  it('renders Running Now strip, My Stack pinned section, and collapses large unused groups', () => {
+    const largeServices = [
+      { ...view().services[0]!, name: 'backend-dev', directory: 'backend' },
+      { ...view().services[1]!, name: 'frontend-dev', directory: 'frontend' },
+      { ...view().services[1]!, name: 'mcp-github', directory: 'mcp/github' },
+      { ...view().services[1]!, name: 'mcp-gitlab', directory: 'mcp/gitlab' },
+      { ...view().services[1]!, name: 'mcp-figma', directory: 'mcp/figma' },
+      { ...view().services[1]!, name: 'mcp-postgres', directory: 'mcp/postgres' },
+      { ...view().services[1]!, name: 'mcp-slack', directory: 'mcp/slack' },
+    ];
+    const html = renderDashboardHtml(
+      {
+        worktrees: [view({ isCurrent: true, services: largeServices, serviceCount: 7, runningCount: 1 })],
+        groupingMode: 'auto',
+        pinnedServices: ['backend-dev', 'frontend-dev'],
+      },
+      options,
+    );
+    expect(html).toContain('Running now');
+    expect(html).toContain('★ My Stack');
+    expect(html).toContain('Start My Stack (2)');
+    expect(html).toContain('data-action="togglePin"');
+    expect(html).toContain('data-action="editCommand"');
+    // Large (5-service) mcp group with 0 running should start collapsed.
+    expect(html).toContain('<details class="service-group">\n<summary><span class="group-title">mcp</span>');
   });
 });

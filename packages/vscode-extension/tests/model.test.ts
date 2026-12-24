@@ -6,7 +6,9 @@ import type {
 } from '../../core/src/index.js';
 import {
   buildWorktreeView,
+  commandServiceNames,
   commandTarget,
+  groupServices,
   serviceDescription,
   serviceIcon,
   treeChildren,
@@ -100,7 +102,7 @@ describe('extension view model', () => {
     expect(view.services.map((item) => item.name)).toEqual(['api', 'web']);
     expect(view.statusError).toBeNull();
     expect(worktreeLabel(view)).toBe('feature/agent');
-    expect(worktreeDescription(view)).toBe('ready · symlink · 1/2 running');
+    expect(worktreeDescription(view)).toBe('1/2 running');
     expect(worktreeIcon(view)).toBe('pass-filled');
   });
 
@@ -110,7 +112,7 @@ describe('extension view model', () => {
     expect(discovered.preparationStatus).toBe('discovered');
     expect(discovered.services).toEqual([]);
     expect(worktreeLabel(discovered)).toBe('agent');
-    expect(worktreeDescription(discovered)).toBe('discovered');
+    expect(worktreeDescription(discovered)).toBe('not started');
     expect(worktreeIcon(discovered)).toBe('circle-outline');
 
     const failed = buildWorktreeView(owner, undefined, '[STATE_ERROR] missing');
@@ -147,7 +149,7 @@ describe('extension view model', () => {
       port: 4200,
     });
     expect(serviceIcon(running)).toBe('pass-filled');
-    expect(serviceDescription(running)).toBe('running · port 4200 · healthy');
+    expect(serviceDescription(running)).toBe('port 4200 · healthy');
 
     const unhealthy = service('web', {
       runtime: 'running',
@@ -155,7 +157,7 @@ describe('extension view model', () => {
       healthy: false,
     });
     expect(serviceIcon(unhealthy)).toBe('warning');
-    expect(serviceDescription(unhealthy)).toBe('running · port 4200 · unhealthy');
+    expect(serviceDescription(unhealthy)).toBe('port 4200 · unhealthy');
 
     const failed = service('api', { runtime: 'failed', port: null });
     expect(serviceIcon(failed)).toBe('error');
@@ -165,7 +167,7 @@ describe('extension view model', () => {
     expect(serviceIcon(service('api', { runtime: 'stopped' }))).toBe('circle-outline');
   });
 
-  it('builds tree children with preparation, dependencies, services, and ports', () => {
+  it('builds clean tree children showing services and actionable hints', () => {
     const owner = worktree({ path: '/repo/agent', branch: 'feature/agent', isMain: false });
     const raw = status(owner, [
       service('api', { port: 3000 }),
@@ -173,26 +175,24 @@ describe('extension view model', () => {
     ]);
     const children = treeChildren(buildWorktreeView(owner, raw));
     expect(children.map((node) => (node.kind === 'info' ? node.label : node.kind))).toEqual([
-      'Preparation',
-      'Dependencies',
       'service',
       'service',
-      'Ports',
     ]);
-    const ports = children.find((node) => node.kind === 'info' && node.label === 'Ports');
-    expect(ports?.kind === 'info' ? ports.description : '').toBe('api: 3000, web: 4200');
     const firstService = children.find((node) => node.kind === 'service');
     expect(firstService?.kind === 'service' ? firstService.worktreePath : '').toBe(
       '/repo/agent',
     );
 
     const unprepared = treeChildren(buildWorktreeView(owner, undefined));
-    const emptyPorts = unprepared.find((node) => node.kind === 'info' && node.label === 'Ports');
-    expect(emptyPorts?.kind === 'info' ? emptyPorts.description : '').toBe('none');
-    const dependencies = unprepared.find(
-      (node) => node.kind === 'info' && node.label === 'Dependencies',
+    const startHint = unprepared.find((node) => node.kind === 'info' && node.label === 'Start services');
+    expect(startHint?.kind === 'info' ? startHint.commandId : '').toBe('branchdock.start');
+
+    const prunable = buildWorktreeView(worktree({ isPrunable: true }), undefined, null, true);
+    expect(worktreeDescription(prunable)).toBe('missing folder · current');
+    const prunableAction = treeChildren(prunable).find(
+      (node) => node.kind === 'info' && node.label === 'Action',
     );
-    expect(dependencies?.kind === 'info' ? dependencies.description : '').toBe('not prepared');
+    expect(prunableAction?.kind === 'info' ? prunableAction.commandId : '').toBe('branchdock.clean');
   });
 
   it('extracts command targets from strings and tree nodes', () => {
@@ -223,5 +223,36 @@ describe('extension view model', () => {
         serviceName: serviceNode.service.name,
       });
     }
+  });
+
+  it('groups services automatically by folder/prefix or explicit group and supports flat mode', () => {
+    const owner = worktree({ path: '/repo/agent', branch: 'develop', isMain: false });
+    const raw = status(owner, [
+      service('backend-dev', { directory: 'backend', port: 4000 }),
+      service('backend-start', { directory: 'backend', port: 4001 }),
+      service('mcp-github-dev', { directory: 'mcp/github', port: 4002 }),
+      service('mcp-gitlab-dev', { directory: 'mcp/gitlab', port: 4003 }),
+      service('ui-start', { directory: 'ui', port: 4004 }),
+      service('custom', { group: 'core', directory: '.', port: 4005 }),
+    ]);
+    const view = buildWorktreeView(owner, raw);
+
+    const grouped = groupServices(view.services, 'auto');
+    expect(grouped.map((item) => (item.kind === 'group' ? `${item.group}:${item.services.length}` : item.services[0]?.name))).toEqual([
+      'backend:2',
+      'mcp:2',
+      'ui-start',
+      'core:1',
+    ]);
+
+    const children = treeChildren(view, 'auto');
+    const mcpGroup = children.find((node) => node.kind === 'serviceGroup' && node.group === 'mcp');
+    expect(mcpGroup?.kind).toBe('serviceGroup');
+    expect(commandServiceNames(mcpGroup)).toEqual(['mcp-github-dev', 'mcp-gitlab-dev']);
+    expect(commandTarget(mcpGroup)).toEqual({ worktreePath: '/repo/agent', serviceName: undefined });
+
+    const flat = treeChildren(view, 'none');
+    expect(flat.filter((node) => node.kind === 'service')).toHaveLength(6);
+    expect(flat.some((node) => node.kind === 'serviceGroup')).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
-import { closeSync, openSync } from 'node:fs';
+import { closeSync, existsSync, openSync } from 'node:fs';
+import path from 'node:path';
 import type { ChildProcess } from 'node:child_process';
 import { spawn } from 'cross-spawn';
 import { WorktreeManagerError } from '../errors.js';
@@ -22,6 +23,101 @@ export interface SpawnDetachedResult {
   exitInfo(): { code: number | null; signal: string | null } | null;
 }
 
+const WINDOWS_SHIM_COMMANDS = new Set(['npm', 'pnpm', 'yarn', 'npx']);
+
+function needsHiddenConsoleTrampoline(command: string): boolean {
+  if (process.platform !== 'win32') {
+    return false;
+  }
+  const base = path.basename(command).toLowerCase();
+  const stem = base.replace(/\.(cmd|bat|exe)$/i, '');
+  return WINDOWS_SHIM_COMMANDS.has(stem) || /\.(cmd|bat)$/i.test(base);
+}
+
+function quoteCmdToken(token: string): string {
+  if (token.length === 0 || /[\s"&|<>^()!%]/.test(token)) {
+    return `"${token.replace(/"/g, '\\"')}"`;
+  }
+  return token;
+}
+
+const WIN_TRAMPOLINE_SCRIPT = [
+  "const { spawn } = require('node:child_process');",
+  'const spec = JSON.parse(process.env.BRANCHDOCK_WIN_EXEC);',
+  'delete process.env.BRANCHDOCK_WIN_EXEC;',
+  'if (spec.clearElectronAsNode) { delete process.env.ELECTRON_RUN_AS_NODE; }',
+  "const child = spawn(spec.command, spec.args, { stdio: 'inherit', windowsHide: true, detached: false, ...(spec.verbatim ? { windowsVerbatimArguments: true } : {}) });",
+  "child.on('error', (err) => { console.error(err && err.message ? err.message : String(err)); process.exit(1); });",
+  "child.on('exit', (code, signal) => { process.exit(code ?? (signal ? 1 : 0)); });",
+].join(' ');
+
+interface ResolvedSpawn {
+  command: string;
+  args: string[];
+  extraEnv?: Record<string, string>;
+}
+
+/**
+ * On Windows, `detached: true` uses DETACHED_PROCESS (no console), which
+ * causes `.cmd` shims and `npm` child scripts (`cmd.exe`) to open a visible
+ * Command Prompt window. Wrapping those commands in a detached headless `node`
+ * trampoline that spawns the target with `detached: false, windowsHide: true`
+ * (`CREATE_NO_WINDOW`) keeps services alive after CLI exit with zero popups.
+ */
+function resolveSpawnTarget(argv: readonly string[]): ResolvedSpawn {
+  const [rawCommand, ...rest] = argv;
+  if (rawCommand === undefined || rawCommand.length === 0) {
+    return { command: '', args: [] };
+  }
+  if (!needsHiddenConsoleTrampoline(rawCommand)) {
+    return { command: rawCommand, args: rest };
+  }
+
+  let innerCommand = rawCommand;
+  let innerArgs = rest;
+  let verbatim = false;
+
+  if (path.basename(rawCommand).toLowerCase().replace(/\.(cmd|exe)$/i, '') === 'npm') {
+    const npmCli = path.join(
+      path.dirname(process.execPath),
+      'node_modules',
+      'npm',
+      'bin',
+      'npm-cli.js',
+    );
+    if (existsSync(npmCli)) {
+      innerCommand = process.execPath;
+      innerArgs = [npmCli, ...rest];
+    }
+  }
+
+  if (innerCommand === rawCommand) {
+    const cmdLine = [rawCommand, ...rest].map(quoteCmdToken).join(' ');
+    innerCommand = process.env.ComSpec ?? 'cmd.exe';
+    innerArgs = ['/d', '/s', '/c', `"${cmdLine}"`];
+    verbatim = true;
+  }
+
+  const isElectronHost = path.basename(process.execPath).toLowerCase() !== 'node.exe';
+  const extraEnv: Record<string, string> = {
+    BRANCHDOCK_WIN_EXEC: JSON.stringify({
+      command: innerCommand,
+      args: innerArgs,
+      verbatim,
+      clearElectronAsNode: isElectronHost && process.env.ELECTRON_RUN_AS_NODE === undefined,
+    }),
+  };
+  if (isElectronHost) {
+    extraEnv.ELECTRON_RUN_AS_NODE = '1';
+  }
+
+  return {
+    command: process.execPath,
+    args: ['-e', WIN_TRAMPOLINE_SCRIPT],
+    extraEnv,
+  };
+}
+
 /**
  * Spawns a detached background service with stdout and stderr redirected to
  * the service log file. The child keeps running after the caller exits.
@@ -30,8 +126,8 @@ export interface SpawnDetachedResult {
 export async function spawnDetachedService(
   params: SpawnDetachedParams,
 ): Promise<SpawnDetachedResult> {
-  const [command, ...args] = params.argv;
-  if (command === undefined || command.length === 0) {
+  const { command, args, extraEnv } = resolveSpawnTarget(params.argv);
+  if (command.length === 0) {
     throw new WorktreeManagerError('SERVICE_START_FAILED', 'Service command is empty.');
   }
 
@@ -44,7 +140,7 @@ export async function spawnDetachedService(
   try {
     child = spawn(command, args, {
       cwd: params.cwd,
-      env: params.env,
+      env: extraEnv === undefined ? params.env : { ...params.env, ...extraEnv },
       detached: true,
       windowsHide: true,
       stdio: ['ignore', stdoutFd, stderrFd],

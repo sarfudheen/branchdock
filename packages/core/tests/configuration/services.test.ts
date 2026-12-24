@@ -111,4 +111,30 @@ describe('resolveServiceDefinitions', () => {
       /no portRange/,
     );
   });
+
+  it('falls back to scanning sub-directory package.json scripts when root has no workspaces or scripts', async () => {
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'bd-subdirs-'));
+    tempDirs.push(root);
+    await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({ name: 'mono', private: true }));
+    await fs.mkdir(path.join(root, 'backend'), { recursive: true });
+    await fs.writeFile(
+      path.join(root, 'backend', 'package.json'),
+      JSON.stringify({ name: 'backend', scripts: { dev: 'tsx watch src/index.ts' } }),
+    );
+    await fs.mkdir(path.join(root, 'frontend'), { recursive: true });
+    await fs.writeFile(
+      path.join(root, 'frontend', 'package.json'),
+      JSON.stringify({ name: 'frontend', scripts: { dev: 'vite' } }),
+    );
+
+    const definitions = await resolveServiceDefinitions(
+      { services: [] } as unknown as Parameters<typeof resolveServiceDefinitions>[0],
+      root,
+      'npm',
+    );
+    expect(definitions.map((d) => ({ name: d.name, directory: d.directory, command: d.command }))).toEqual([
+      { name: 'backend-dev', directory: 'backend', command: 'npm run dev' },
+      { name: 'frontend-dev', directory: 'frontend', command: 'npm run dev' },
+    ]);
+  });
 });

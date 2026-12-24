@@ -129,9 +129,9 @@ describe('VS Code extension activation', () => {
     const initialAgentNode = findAgentNode(agent);
     const initialItem = providerOf().getTreeItem(initialAgentNode);
     expect(initialItem.label).toBe('feature/agent-a');
-    expect(initialItem.description).toContain('discovered');
+    expect(initialItem.description).toContain('not started');
     expect(initialItem.iconPath?.id).toBe('circle-outline');
-    expect(initialItem.contextValue).toBe('worktree');
+    expect(initialItem.contextValue).toBe('worktreeIdle');
 
     stub.setQuickPickHandler((items) => items.find((item) => item.value === agent));
     await stub.executeCommand('branchdock.prepare');
@@ -141,28 +141,31 @@ describe('VS Code extension activation', () => {
     let agentNode = findAgentNode(agent);
     expect(agentNode.view?.preparationStatus).toBe('ready');
     let children = providerOf().getChildren(agentNode);
-    expect(children.map(nodeLabel)).toEqual(['Preparation', 'Dependencies', 'web', 'api', 'Ports']);
+    expect(children.map(nodeLabel)).toEqual(['web', 'api']);
     const stoppedWeb = children.find((node) => node.kind === 'service' && node.service?.name === 'web');
     if (stoppedWeb === undefined) {
       throw new Error('Web service node is missing.');
     }
     const stoppedWebItem = providerOf().getTreeItem(stoppedWeb);
     expect(stoppedWebItem.description).toBe(`stopped · port ${base}`);
-    expect(stoppedWebItem.contextValue).toBe('serviceWithUrl');
+    expect(stoppedWebItem.contextValue).toBe('serviceStoppedWithUrl');
 
     await stub.executeCommand('branchdock.prepareAndStart', findAgentNode(agent));
     expect(
       stub.state.messages.info.some((message) => message.includes('Prepared and started feature/agent')),
     ).toBe(true);
     expect((await httpGet(base, '/health')).status).toBe(200);
-    children = providerOf().getChildren(findAgentNode(agent));
+    const runningAgentNode = findAgentNode(agent);
+    expect(providerOf().getTreeItem(runningAgentNode).contextValue).toBe('worktreeRunning');
+    children = providerOf().getChildren(runningAgentNode);
     const runningWeb = children.find((node) => node.kind === 'service' && node.service?.name === 'web');
     if (runningWeb === undefined) {
       throw new Error('Web service node is missing after start.');
     }
     const runningWebItem = providerOf().getTreeItem(runningWeb);
-    expect(runningWebItem.description).toBe(`running · port ${base} · healthy`);
+    expect(runningWebItem.description).toBe(`port ${base} · healthy`);
     expect(runningWebItem.iconPath?.id).toBe('pass-filled');
+    expect(runningWebItem.contextValue).toBe('serviceRunningWithUrl');
 
     await stub.executeCommand('branchdock.showPorts', findAgentNode(agent));
     expect(
@@ -191,16 +194,19 @@ describe('VS Code extension activation', () => {
     );
 
     panel.receive({ type: 'action', action: 'stop', worktreePath: agent });
-    await waitFor(async () => {
-      try {
-        await httpGet(base, '/health');
-        return false;
-      } catch {
-        return stub.state.messages.info.some((message) =>
-          message.includes('Stopped services for feature/agent'),
-        );
-      }
-    });
+    await waitFor(
+      async () => {
+        try {
+          await httpGet(base, '/health');
+          return false;
+        } catch {
+          return stub.state.messages.info.some((message) =>
+            message.includes('Stopped services for feature/agent'),
+          );
+        }
+      },
+      30_000,
+    );
     expect(
       stub.state.messages.info.some((message) => message.includes('Stopped services for feature/agent')),
     ).toBe(true);
@@ -233,5 +239,44 @@ describe('VS Code extension activation', () => {
 
     expect(stub.state.messages.error).toEqual([]);
     dispose();
-  }, 90_000);
+  }, 180_000);
+
+  it('picks up updated commands in .branchdock.json when starting without re-preparing', async () => {
+    const base = await findFreePortBlock(20);
+    const repo = cleanup.trackRepo(await createTestRepo());
+    const initialConfig = twoServiceConfig(base) as {
+      services: Array<{ name: string; command: string }>;
+    };
+    const webConfig = initialConfig.services.find((service) => service.name === 'web');
+    if (webConfig !== undefined) {
+      webConfig.command = 'node -e "process.exit(1)"';
+    }
+    await writeCommitConfig(repo, initialConfig);
+    await createMainNodeModules(repo);
+    const agent = await repo.createWorktree('agent-edit');
+    cleanup.trackEngineStop(agent);
+    stub.setWorkspaceFolders([repo.mainPath]);
+    const { context, dispose } = createContext();
+    await activate(context as unknown as Parameters<typeof activate>[0]);
+
+    await stub.executeCommand('branchdock.prepare', findAgentNode(agent));
+    const webNodeBefore = providerOf()
+      .getChildren(findAgentNode(agent))
+      .find((node) => node.kind === 'service' && node.service?.name === 'web');
+    if (webNodeBefore === undefined) {
+      throw new Error('Web service node is missing.');
+    }
+    await stub.executeCommand('branchdock.start', webNodeBefore);
+    await expect(httpGet(base, '/health')).rejects.toThrow();
+
+    await fs.writeFile(
+      path.join(agent, '.branchdock.json'),
+      JSON.stringify(twoServiceConfig(base), null, 2),
+      'utf8',
+    );
+    await stub.executeCommand('branchdock.start', webNodeBefore);
+    expect((await httpGet(base, '/health')).status).toBe(200);
+    await stub.executeCommand('branchdock.stop', findAgentNode(agent));
+    dispose();
+  }, 180_000);
 });

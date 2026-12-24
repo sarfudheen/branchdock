@@ -7,7 +7,17 @@ export interface WorkspaceDirectory {
   absolute: string;
 }
 
-const SKIPPED_DIRECTORIES = new Set(['.git', 'node_modules']);
+const SKIPPED_DIRECTORIES = new Set([
+  '.git',
+  'node_modules',
+  'dist',
+  'build',
+  '.next',
+  '.nuxt',
+  '.turbo',
+  'coverage',
+  'out',
+]);
 
 async function readJsonFile(filePath: string): Promise<Record<string, unknown> | null> {
   try {
@@ -63,7 +73,7 @@ export function readWorkspacePatternsFromPnpmYaml(yaml: string): string[] {
   return patterns;
 }
 
-async function collectPackageJsonDirs(rootDir: string): Promise<string[]> {
+export async function collectPackageJsonDirs(rootDir: string): Promise<string[]> {
   const result: string[] = [];
   const queue: string[] = [''];
   let visited = 0;

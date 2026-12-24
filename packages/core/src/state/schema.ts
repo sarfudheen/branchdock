@@ -16,7 +16,7 @@ export const LOCKS_DIRECTORY_NAME = 'locks';
 export const LOGS_DIRECTORY_NAME = 'logs';
 export const STATE_LOCK_FILENAME = 'state.lock';
 
-export const STATE_SCHEMA_VERSION = 1;
+export const STATE_SCHEMA_VERSION = 2;
 
 /** Connection setup for node:sqlite. */
 export const STATE_PRAGMAS = [
@@ -142,6 +142,11 @@ export const STATE_MIGRATIONS: readonly StateMigration[] = [
     name: 'initial_schema',
     sql: INITIAL_SCHEMA_SQL,
   },
+  {
+    version: 2,
+    name: 'service_groups',
+    sql: 'ALTER TABLE services ADD COLUMN group_name TEXT;',
+  },
 ];
 
 export interface WorktreeRow {
@@ -170,6 +175,7 @@ export interface WorktreeRow {
 export interface ServiceRow {
   worktree_id: string;
   name: string;
+  group_name: string | null;
   ordinal: number;
   directory: string;
   command: string;

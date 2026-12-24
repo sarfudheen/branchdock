@@ -198,6 +198,8 @@ export type HealthCheckDefinition = z.output<typeof healthCheckSchema>;
 
 export const serviceConfigSchema = z.strictObject({
   name: serviceNameSchema,
+  /** Optional group name for organizing services in the UI (e.g. "mcp", "core"). */
+  group: z.string().trim().min(1).max(64).optional(),
   directory: relativeDirectorySchema.default('.'),
   /**
    * Command line. It is split into argv without a shell. `${VAR}` placeholders

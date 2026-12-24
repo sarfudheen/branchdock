@@ -44,6 +44,7 @@ export type PreparationStatus = 'discovered' | 'preparing' | 'ready' | 'error' |
  */
 export interface PreparedService {
   name: string;
+  group?: string;
   directory: string;
   command: string;
   rangeKey: string;
@@ -61,6 +62,12 @@ export interface PrepareOptions extends OperationOptions {
    * true in the configuration.
    */
   force?: boolean;
+  /**
+   * Adopts an existing non-recorded node_modules directory (recorded as
+   * `pre-existing`) instead of throwing DEPENDENCY_CONFLICT. Ignored if
+   * `force` is true.
+   */
+  adoptExistingDependencies?: boolean;
   /** Overrides dependencyStrategy from .branchdock.json. */
   dependencyStrategy?: DependencyStrategy;
   /** Overrides referenceWorktree from .branchdock.json. */
@@ -118,6 +125,7 @@ export interface PrepareAndStartResult {
 
 export interface ServiceStatus {
   name: string;
+  group?: string;
   directory: string;
   command: string;
   dependsOn: string[];

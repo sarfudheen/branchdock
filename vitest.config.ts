@@ -21,5 +21,6 @@ export default defineConfig({
     // Integration tests create real Git repositories and detached processes.
     pool: 'forks',
     fileParallelism: true,
+    ...(process.platform === 'win32' ? { maxWorkers: 2 } : {}),
   },
 });

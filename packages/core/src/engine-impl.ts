@@ -9,6 +9,7 @@ import type { WorktreeManagerConfig } from './configuration/schema.js';
 import { prepareDependencies } from './dependencies/manager.js';
 import type {
   DependencyStrategy,
+  PackageManager,
   ResolvedDependencyStrategy,
 } from './dependencies/types.js';
 import type { EngineOptions, WorktreeEnvironmentEngine } from './engine.js';
@@ -25,7 +26,7 @@ import type { Logger } from './logging/types.js';
 import { isPortBindable, synchronizePorts } from './ports/allocator.js';
 import type { PortAllocation } from './ports/types.js';
 import { interpolateCommand, tokenizeCommand } from './processes/command-line.js';
-import { quickHealthCheck, waitForHealth } from './processes/health.js';
+import { looksLikePortInUse, quickHealthCheck, waitForHealth } from './processes/health.js';
 import { LogFollower, prepareLogFile, readLogTail, serviceLogFile } from './processes/logs.js';
 import {
   checkProcessOwnership,
@@ -72,6 +73,10 @@ import type {
 const VALID_DEPENDENCY_STRATEGIES = new Set(['auto', 'symlink', 'cached-install', 'install']);
 const MAX_PORT_CONFLICT_ATTEMPTS = 3;
 
+function stripAnsi(value: string): string {
+  return value.replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '');
+}
+
 function urlsForPort(port: number | null): string[] {
   return port === null ? [] : [`http://localhost:${port}`];
 }
@@ -80,6 +85,7 @@ function serviceFingerprint(services: readonly StoredService[]): string {
   return JSON.stringify(
     services.map((service) => ({
       name: service.name,
+      group: service.group ?? null,
       ordinal: service.ordinal,
       directory: service.directory,
       command: service.command,
@@ -199,6 +205,129 @@ class CoreEngine implements WorktreeEnvironmentEngine {
     });
   }
 
+  private async syncConfiguredServicesLocked(params: {
+    ctx: RepoContext;
+    target: Worktree;
+    config: WorktreeManagerConfig;
+    packageManager: PackageManager;
+    alwaysWriteEnv: boolean;
+    signal?: AbortSignal;
+    onPortsStart?: () => void;
+  }): Promise<{
+    services: StoredService[];
+    allocations: PortAllocation[];
+    envByService: Map<string, Record<string, string>>;
+    portsChanged: boolean;
+    servicesChanged: boolean;
+    generated: Awaited<ReturnType<typeof writeGeneratedEnvFile>> | null;
+  }> {
+    const { ctx, target, config, packageManager, alwaysWriteEnv, signal } = params;
+    const worktreeId = target.id;
+    const definitions = await resolveServiceDefinitions(config, target.path, packageManager);
+    const resolvedDefinitions = definitions.map((definition) => ({
+      ...definition,
+      rangeKey: resolvePortRangeKey(definition.name, definition.portRange, config.ports.ranges),
+    }));
+    const envByService = new Map<string, Record<string, string>>();
+    for (const definition of resolvedDefinitions) {
+      if (definition.env !== undefined) {
+        envByService.set(definition.name, definition.env);
+      }
+    }
+
+    const previousAllocations = ctx.store.listPortAllocations(worktreeId);
+    const existingServicesBefore = serviceFingerprint(
+      this.withPorts(ctx.store.listServices(worktreeId), previousAllocations),
+    );
+
+    params.onPortsStart?.();
+    let portsChanged = false;
+    let allocations: PortAllocation[] = [];
+    await ctx.locks.withLock(
+      'state',
+      async () => {
+        throwIfAborted(signal);
+        allocations = await synchronizePorts({
+          store: ctx.store,
+          worktreeId,
+          ranges: config.ports.ranges,
+          services: resolvedDefinitions.map((definition) => ({
+            serviceName: definition.name,
+            rangeKey: definition.rangeKey,
+          })),
+          isBindable: this.bindCheck,
+          now: this.now,
+          ...(signal === undefined ? {} : { signal }),
+          onAllocated: (allocation) => {
+            portsChanged = true;
+            this.events.emit('port:allocated', allocation);
+          },
+          onReleased: (allocation) => {
+            portsChanged = true;
+            this.events.emit('port:released', {
+              worktreeId,
+              serviceName: allocation.serviceName,
+              port: allocation.port,
+            });
+          },
+        });
+      },
+      { signal },
+    );
+
+    const newServices: StoredService[] = resolvedDefinitions.map((definition, index) => {
+      const allocation = allocations.find((item) => item.serviceName === definition.name);
+      return {
+        name: definition.name,
+        ...(definition.group === undefined ? {} : { group: definition.group }),
+        ordinal: index,
+        directory: definition.directory,
+        command: definition.command,
+        rangeKey: definition.rangeKey,
+        portVariable: definition.portVariable,
+        dependsOn: definition.dependsOn,
+        healthCheck: definition.healthCheck,
+        source: definition.source,
+        port: allocation?.port ?? null,
+      };
+    });
+
+    const servicesChanged = existingServicesBefore !== serviceFingerprint(newServices);
+    if (servicesChanged || alwaysWriteEnv) {
+      ctx.store.replaceServices(worktreeId, newServices);
+    }
+
+    let generated: Awaited<ReturnType<typeof writeGeneratedEnvFile>> | null = null;
+    if (alwaysWriteEnv || portsChanged) {
+      const variables = buildGeneratedEnvVariables({
+        worktreeId,
+        worktreePath: target.path,
+        branch: target.branch,
+        services: newServices.map((service) => ({
+          name: service.name,
+          portVariable: service.portVariable,
+          port: service.port,
+        })),
+      });
+      generated = await writeGeneratedEnvFile({
+        worktreePath: target.path,
+        commonDir: ctx.commonDir,
+        generatedEnvFile: config.environment.generatedEnvFile,
+        variables,
+        now: this.now,
+      });
+    }
+
+    return {
+      services: newServices,
+      allocations,
+      envByService,
+      portsChanged,
+      servicesChanged,
+      generated,
+    };
+  }
+
   private withPorts(services: readonly StoredService[], allocations: readonly PortAllocation[]): PreparedServiceRow[] {
     const byName = new Map(allocations.map((allocation) => [allocation.serviceName, allocation.port]));
     return services.map((service) => ({ ...service, port: byName.get(service.name) ?? null }));
@@ -294,7 +423,7 @@ class CoreEngine implements WorktreeEnvironmentEngine {
     this.emitProgress(worktreeId, 'worktree', 'done');
 
     try {
-      const loaded = await loadWorktreeConfig(target.path);
+      const loaded = await loadWorktreeConfig(target.path, ctx.commonDir);
       const config = loaded.config;
       this.emitProgress(worktreeId, 'config', 'done');
 
@@ -317,6 +446,7 @@ class CoreEngine implements WorktreeEnvironmentEngine {
         config,
         requested: requestedStrategy,
         force: options.force === true,
+        adoptExisting: options.adoptExistingDependencies === true,
         ...(signal === undefined ? {} : { signal }),
         logger: this.logger,
       });
@@ -336,94 +466,27 @@ class CoreEngine implements WorktreeEnvironmentEngine {
         ...(signal === undefined ? {} : { signal }),
       });
 
-      const definitions = await resolveServiceDefinitions(
+      const synced = await this.syncConfiguredServicesLocked({
+        ctx,
+        target,
         config,
-        target.path,
-        dependency.packageManager,
-      );
-      const resolvedDefinitions = definitions.map((definition) => ({
-        ...definition,
-        rangeKey: resolvePortRangeKey(definition.name, definition.portRange, config.ports.ranges),
-      }));
-
-      this.emitProgress(worktreeId, 'ports', 'started');
-      let portsChanged = false;
-      let allocations: PortAllocation[] = [];
-      await ctx.locks.withLock(
-        'state',
-        async () => {
-          throwIfAborted(signal);
-          allocations = await synchronizePorts({
-            store: ctx.store,
-            worktreeId,
-            ranges: config.ports.ranges,
-            services: resolvedDefinitions.map((definition) => ({
-              serviceName: definition.name,
-              rangeKey: definition.rangeKey,
-            })),
-            isBindable: this.bindCheck,
-            now: this.now,
-            ...(signal === undefined ? {} : { signal }),
-            onAllocated: (allocation) => {
-              portsChanged = true;
-              this.events.emit('port:allocated', allocation);
-            },
-            onReleased: (allocation) => {
-              portsChanged = true;
-              this.events.emit('port:released', {
-                worktreeId,
-                serviceName: allocation.serviceName,
-                port: allocation.port,
-              });
-            },
-          });
-        },
-        { signal },
-      );
+        packageManager: dependency.packageManager,
+        alwaysWriteEnv: true,
+        ...(signal === undefined ? {} : { signal }),
+        onPortsStart: () => this.emitProgress(worktreeId, 'ports', 'started'),
+      });
       this.emitProgress(worktreeId, 'ports', 'done');
 
-      const newServices: StoredService[] = resolvedDefinitions.map((definition, index) => {
-        const allocation = allocations.find((item) => item.serviceName === definition.name);
-        return {
-          name: definition.name,
-          ordinal: index,
-          directory: definition.directory,
-          command: definition.command,
-          rangeKey: definition.rangeKey,
-          portVariable: definition.portVariable,
-          dependsOn: definition.dependsOn,
-          healthCheck: definition.healthCheck,
-          source: definition.source,
-          port: allocation?.port ?? null,
-        };
-      });
-
-      // Write the generated env override file with allocated ports and metadata.
-      const variables = buildGeneratedEnvVariables({
-        worktreeId,
-        worktreePath: target.path,
-        branch: target.branch,
-        services: newServices.map((service) => ({
-          name: service.name,
-          portVariable: service.portVariable,
-          port: service.port,
-        })),
-      });
-      const generated = await writeGeneratedEnvFile({
-        worktreePath: target.path,
-        commonDir: ctx.commonDir,
-        generatedEnvFile: config.environment.generatedEnvFile,
-        variables,
-        now: this.now,
-      });
-
-      const existingServicesBefore = serviceFingerprint(
-        this.withPorts(ctx.store.listServices(worktreeId), allocations),
-      );
-      const newServicesFingerprint = serviceFingerprint(newServices);
-      const servicesChanged = existingServicesBefore !== newServicesFingerprint;
-
-      ctx.store.replaceServices(worktreeId, newServices);
+      const {
+        services: newServices,
+        allocations,
+        portsChanged,
+        servicesChanged,
+        generated,
+      } = synced;
+      if (generated === null) {
+        throw new WorktreeManagerError('STATE_ERROR', 'Generated environment file result is missing.');
+      }
       const preparedAt = this.nowIso();
       const nodeModulesKind = dependency.nodeModulesKind;
       ctx.store.setReady(worktreeId, {
@@ -476,6 +539,7 @@ class CoreEngine implements WorktreeEnvironmentEngine {
         ports: allocations,
         services: newServices.map((service) => ({
           name: service.name,
+          ...(service.group === undefined ? {} : { group: service.group }),
           directory: service.directory,
           command: service.command,
           rangeKey: service.rangeKey,
@@ -557,10 +621,17 @@ class CoreEngine implements WorktreeEnvironmentEngine {
     }
     const row = ctx.store.getWorktreeByPath(target.path);
     this.assertPrepared(row, target.path);
-    const { config } = await loadWorktreeConfig(target.path);
+    const { config } = await loadWorktreeConfig(target.path, ctx.commonDir);
+    const synced = await this.syncConfiguredServicesLocked({
+      ctx,
+      target,
+      config,
+      packageManager: row.package_manager ?? 'npm',
+      alwaysWriteEnv: false,
+      ...(signal === undefined ? {} : { signal }),
+    });
 
-    const allocations = ctx.store.listPortAllocations(target.id);
-    const definitions = this.withPorts(ctx.store.listServices(target.id), allocations);
+    const definitions: PreparedServiceRow[] = synced.services;
     await this.reconcileProcesses(ctx, target.id, signal);
     const requested = expandWithDependencies(definitions, serviceNames);
     if (requested.length === 0) {
@@ -597,17 +668,7 @@ class CoreEngine implements WorktreeEnvironmentEngine {
     );
     const logFileFor = (serviceName: string): string =>
       serviceLogFile(ctx.logsDir, target.id, serviceName);
-    const configured = await resolveServiceDefinitions(
-      config,
-      target.path,
-      row.package_manager ?? 'npm',
-    );
-    const envByService = new Map<string, Record<string, string>>();
-    for (const definition of configured) {
-      if (definition.env !== undefined) {
-        envByService.set(definition.name, definition.env);
-      }
-    }
+    const envByService = synced.envByService;
 
     for (const name of requested) {
       throwIfAborted(signal);
@@ -895,11 +956,52 @@ class CoreEngine implements WorktreeEnvironmentEngine {
                 // Already gone.
               }
             }
-            lastError = {
-              code: 'SERVICE_START_FAILED',
-              message: 'Could not read the process start token; the service exited immediately.',
-            };
-            ctx.store.deleteProcess(target.id, service.name);
+            const exitCode = child.exitInfo()?.code ?? null;
+            ctx.store.upsertProcess({
+              worktreeId: target.id,
+              serviceName: service.name,
+              pid: child.pid,
+              pgid: child.pgid,
+              startToken: '',
+              commandSignature: commandSignature(argv, cwd),
+              command: argv.join(' '),
+              directory: cwd,
+              port,
+              logFile,
+              status: 'failed',
+              exitCode,
+              startedAt: this.nowIso(),
+              exitedAt: this.nowIso(),
+            });
+            const earlyLog = await follower.readNewText().catch(() => '');
+            if (
+              looksLikePortInUse(earlyLog) &&
+              port !== null &&
+              attempt < MAX_PORT_CONFLICT_ATTEMPTS
+            ) {
+              await this.reallocatePortAfterConflict({
+                ctx,
+                target,
+                service,
+                definitions,
+                portsByService,
+                previousPort: port,
+                attempt,
+                config,
+                logFileFor,
+                ...(signal === undefined ? {} : { signal }),
+              });
+              continue;
+            }
+            lastError = looksLikePortInUse(earlyLog)
+              ? {
+                  code: 'PORT_CONFLICT',
+                  message: `Port ${port} remained in use after ${MAX_PORT_CONFLICT_ATTEMPTS} attempts.`,
+                }
+              : {
+                  code: 'SERVICE_START_FAILED',
+                  message: 'Could not read the process start token; the service exited immediately.',
+                };
             this.events.emit('service:failed', {
               worktreeId: target.id,
               serviceName: service.name,
@@ -1357,9 +1459,21 @@ class CoreEngine implements WorktreeEnvironmentEngine {
             timeoutMs: 1000,
           });
         }
+        let lastError: string | null = null;
+        if (runtime === 'failed') {
+          const tail = stripAnsi(
+            await readLogTail(logFile, { tail: 3, maxBytes: 4096 }).catch(() => ''),
+          ).trim();
+          const exitNote =
+            record?.exitCode !== null && record?.exitCode !== undefined
+              ? `Exited with code ${record.exitCode}`
+              : 'Service failed';
+          lastError = tail.length > 0 ? `${exitNote}: ${tail.split(/\r?\n/).slice(-2).join(' | ')}` : exitNote;
+        }
         const running = runtime === 'running';
         services.push({
           name: service.name,
+          ...(service.group === undefined ? {} : { group: service.group }),
           directory: service.directory,
           command: service.command,
           dependsOn: service.dependsOn,
@@ -1374,7 +1488,7 @@ class CoreEngine implements WorktreeEnvironmentEngine {
           logFile,
           startedAt: record?.startedAt ?? null,
           exitCode: record?.exitCode ?? null,
-          lastError: null,
+          lastError,
           stalePidReconciled: staleProcesses.has(service.name),
         });
       }

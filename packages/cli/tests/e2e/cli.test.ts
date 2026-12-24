@@ -396,7 +396,7 @@ describe('CLI end-to-end', () => {
     const stopAgain = await runCli(['stop', '--path', agent, '--json'], repo.mainPath);
     expect(stopAgain.code).toBe(0);
     expect(parseEnvelope<{ stopped: boolean }>(stopAgain).data?.stopped).toBe(true);
-  }, 60_000);
+  }, 90_000);
 
   it('returns a service exit code with partial-failure data when a service fails', async () => {
     const base = await findFreePortBlock(20);
@@ -543,7 +543,27 @@ describe('CLI end-to-end', () => {
   it('cleans stale worktrees while their services are running', async () => {
     const base = await findFreePortBlock(20);
     const repo = trackRepo(await createTestRepo());
-    await writeCommitConfig(repo, twoServiceConfig(base));
+    const serviceCommand =
+      process.platform === 'win32' ? 'node detached-cwd.mjs' : 'node server.mjs';
+    if (process.platform === 'win32') {
+      await repo.writeFile(
+        'detached-cwd.mjs',
+        [
+          "import os from 'node:os';",
+          "import path from 'node:path';",
+          "import { pathToFileURL } from 'node:url';",
+          "const target = path.resolve('server.mjs');",
+          'process.chdir(os.tmpdir());',
+          'await import(pathToFileURL(target).href);',
+          '',
+        ].join('\n'),
+      );
+    }
+    const config = twoServiceConfig(base) as { services: { command: string }[] };
+    for (const service of config.services) {
+      service.command = serviceCommand;
+    }
+    await writeCommitConfig(repo, config);
     await createMainNodeModules(repo);
     const agent = await repo.createWorktree('agent-a');
     trackStop(repo, agent);

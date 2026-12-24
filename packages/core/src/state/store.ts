@@ -160,14 +160,15 @@ export class StateStore {
       this.driver.prepare('DELETE FROM services WHERE worktree_id = ?').run(worktreeId);
       const insert = this.driver.prepare(
         `INSERT INTO services (
-           worktree_id, name, ordinal, directory, command, range_key, port_variable,
+           worktree_id, name, group_name, ordinal, directory, command, range_key, port_variable,
            depends_on_json, health_check_json, source, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       );
       for (const service of services) {
         insert.run(
           worktreeId,
           service.name,
+          service.group ?? null,
           service.ordinal,
           service.directory,
           service.command,
@@ -189,6 +190,7 @@ export class StateStore {
       .all<ServiceRow>(worktreeId);
     return rows.map((row) => ({
       name: row.name,
+      ...(row.group_name === null ? {} : { group: row.group_name }),
       ordinal: row.ordinal,
       directory: row.directory,
       command: row.command,

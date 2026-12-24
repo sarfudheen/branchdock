@@ -120,6 +120,10 @@ function sha256(content: string | Uint8Array): string {
   return createHash('sha256').update(content).digest('hex');
 }
 
+function normalizeLineEndings(content: string): string {
+  return content.replace(/\r\n/g, '\n');
+}
+
 const MANIFEST_CONFIG_FILES = ['pnpm-workspace.yaml', '.npmrc', '.yarnrc.yml'];
 
 /**
@@ -148,14 +152,14 @@ export async function computeDependencyFingerprint(
   for (const relative of [...relativeFiles].sort()) {
     const content = await readTextIfExists(path.join(rootDir, ...relative.split('/')));
     if (content !== null) {
-      entries.push(`${relative}:${sha256(content)}`);
+      entries.push(`${relative}:${sha256(normalizeLineEndings(content))}`);
     }
   }
   const manifestHash = sha256(entries.join('\n'));
 
   const lockfile = detection.lockfile;
   const lockfileText = lockfile === null ? null : await readTextIfExists(path.join(rootDir, lockfile));
-  const lockfileHash = lockfileText === null ? null : sha256(lockfileText);
+  const lockfileHash = lockfileText === null ? null : sha256(normalizeLineEndings(lockfileText));
 
   const nodeMajor = overrides.nodeMajor ?? Number.parseInt(process.versions.node.split('.')[0] ?? '0', 10);
   const platform = overrides.platform ?? process.platform;

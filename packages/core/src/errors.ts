@@ -69,7 +69,14 @@ export class WorktreeManagerError extends Error {
 }
 
 export function isWorktreeManagerError(error: unknown): error is WorktreeManagerError {
-  return error instanceof WorktreeManagerError;
+  if (error instanceof WorktreeManagerError) {
+    return true;
+  }
+  if (!(error instanceof Error) || error.name !== 'WorktreeManagerError') {
+    return false;
+  }
+  const code = (error as Partial<WorktreeManagerError>).code;
+  return typeof code === 'string' && (ENGINE_ERROR_CODES as readonly string[]).includes(code);
 }
 
 export interface ServiceError {

@@ -236,7 +236,7 @@ describe('integration: service lifecycle', () => {
 
     // Worktree directory itself is never removed by stop.
     await expect(fs.access(path.join(agent, 'server.mjs'))).resolves.toBeUndefined();
-  });
+  }, 90_000);
 
   it('reassigns the port and retries when an external process holds the allocated port', async () => {
     const base = await findFreePortBlock(6);

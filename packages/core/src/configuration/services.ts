@@ -2,7 +2,11 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { WorktreeManagerError } from '../errors.js';
 import type { PackageManager } from '../dependencies/types.js';
-import { collectWorkspaceDirectories } from '../dependencies/workspace.js';
+import {
+  collectPackageJsonDirs,
+  collectWorkspaceDirectories,
+  type WorkspaceDirectory,
+} from '../dependencies/workspace.js';
 import type { HealthCheckDefinition, WorktreeManagerConfig } from './schema.js';
 
 export const AUTO_DISCOVERED_SCRIPTS = ['dev', 'start', 'serve', 'storybook'] as const;
@@ -13,6 +17,7 @@ export const AUTO_DISCOVERED_SCRIPTS = ['dev', 'start', 'serve', 'storybook'] as
  */
 export interface ResolvedServiceDefinition {
   name: string;
+  group?: string;
   directory: string;
   command: string;
   portVariable: string;
@@ -69,6 +74,7 @@ export async function resolveServiceDefinitions(
   if (config.services.length > 0) {
     return config.services.map((service) => ({
       name: service.name,
+      ...(service.group === undefined ? {} : { group: service.group }),
       directory: service.directory,
       command: service.command,
       portVariable: service.portVariable,
@@ -84,44 +90,62 @@ export async function resolveServiceDefinitions(
   const usedNames = new Set<string>();
   const services: ResolvedServiceDefinition[] = [];
 
-  for (const workspace of workspaces) {
-    const pkg = await readPackageJson(workspace.absolute);
-    if (pkg === null) {
-      continue;
-    }
-    const scripts = pkg.scripts;
-    if (typeof scripts !== 'object' || scripts === null) {
-      continue;
-    }
-    const packageName = typeof pkg.name === 'string' ? pkg.name : '';
-    const isRoot = workspace.relative === '.';
-    const dirLabel = isRoot ? '' : (workspace.relative.split('/').pop() ?? 'workspace');
-
-    for (const script of AUTO_DISCOVERED_SCRIPTS) {
-      if (!Object.hasOwn(scripts, script)) {
+  const scanDirectories = async (directories: readonly WorkspaceDirectory[]): Promise<void> => {
+    for (const workspace of directories) {
+      const pkg = await readPackageJson(workspace.absolute);
+      if (pkg === null) {
         continue;
       }
-      let baseName: string;
-      if (isRoot) {
-        baseName = script;
-      } else {
-        baseName = sanitizeServiceName(`${dirLabel}-${script}`, `${script}-service`);
-        if (usedNames.has(baseName) && packageName.length > 0) {
-          baseName = sanitizeServiceName(`${packageName}-${script}`, baseName);
-        }
+      const scripts = pkg.scripts;
+      if (typeof scripts !== 'object' || scripts === null) {
+        continue;
       }
-      const name = uniqueName(baseName, usedNames);
-      services.push({
-        name,
-        directory: workspace.relative,
-        command: `${packageManager} run ${script}`,
-        portVariable: 'PORT',
-        dependsOn: [],
-        healthCheck: null,
-        source: 'package-json',
-      });
+      const packageName = typeof pkg.name === 'string' ? pkg.name : '';
+      const isRoot = workspace.relative === '.';
+      const dirLabel = isRoot ? '' : (workspace.relative.split('/').pop() ?? 'workspace');
+
+      for (const script of AUTO_DISCOVERED_SCRIPTS) {
+        if (!Object.hasOwn(scripts, script)) {
+          continue;
+        }
+        let baseName: string;
+        if (isRoot) {
+          baseName = script;
+        } else {
+          baseName = sanitizeServiceName(`${dirLabel}-${script}`, `${script}-service`);
+          if (usedNames.has(baseName) && packageName.length > 0) {
+            baseName = sanitizeServiceName(`${packageName}-${script}`, baseName);
+          }
+        }
+        const name = uniqueName(baseName, usedNames);
+        services.push({
+          name,
+          directory: workspace.relative,
+          command: `${packageManager} run ${script}`,
+          portVariable: 'PORT',
+          dependsOn: [],
+          healthCheck: null,
+          source: 'package-json',
+        });
+      }
     }
+  };
+
+  await scanDirectories(workspaces);
+
+  // Fallback for multi-folder repos (e.g. backend/ and frontend/) without workspaces config.
+  if (services.length === 0) {
+    const known = new Set(workspaces.map((entry) => entry.relative));
+    const subdirs = (await collectPackageJsonDirs(worktreePath))
+      .filter((relative) => !known.has(relative))
+      .sort()
+      .map((relative) => ({
+        relative,
+        absolute: path.join(worktreePath, ...relative.split('/')),
+      }));
+    await scanDirectories(subdirs);
   }
+
   return services;
 }
 

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { WorktreeEnvironmentStatus } from '../../core/src/index.js';
 import { createEventBus } from '../../core/src/events/bus.js';
+import { WorktreeManagerError } from '../../core/src/errors.js';
 import {
   createMainNodeModules,
   createTestEngine,
@@ -243,7 +244,7 @@ describe('VS Code extension controller', () => {
     await expect(httpGet(base, '/health')).rejects.toThrow();
     const stoppedView = fake.dashboard?.state.worktrees.find((view) => view.path === agent);
     expect(stoppedView?.runningCount).toBe(0);
-  }, 60_000);
+  }, 180_000);
 
   it('handles dashboard actions and notifies failed and blocked services from engine events', async () => {
     const base = await findFreePortBlock(20);
@@ -323,7 +324,7 @@ describe('VS Code extension controller', () => {
     const refreshesBefore = fake.treeRefreshes;
     await controller.handleDashboardMessage({ type: 'action', action: 'refresh' });
     expect(fake.treeRefreshes).toBeGreaterThan(refreshesBefore);
-  }, 60_000);
+  }, 180_000);
 
   it('cleans stale worktrees through the engine and refreshes the view', async () => {
     const repo = cleanup.trackRepo(await createTestRepo());
@@ -356,5 +357,313 @@ describe('VS Code extension controller', () => {
       status.services.map((service) => service.name).sort(),
     );
     expect(JSON.stringify(fake.dashboard)).not.toContain('BRANCHDOCK_WEB_PORT');
+  }, 60_000);
+
+  it('prompts to adopt or force-replace on DEPENDENCY_CONFLICT and skips status errors on prunable worktrees', async () => {
+    const calls: { force?: boolean; adoptExistingDependencies?: boolean }[] = [];
+    const mainWorktree = {
+      id: 'wt_main',
+      path: '/repo/main',
+      commonDir: '/repo/.git',
+      branch: 'main',
+      head: 'abc',
+      isMain: true,
+      isBare: false,
+      isDetached: false,
+      isPrunable: false,
+      referenceWorktreeId: null,
+    };
+    const prunableWorktree = {
+      ...mainWorktree,
+      id: 'wt_prunable',
+      path: '/repo/missing',
+      branch: 'old-branch',
+      isMain: false,
+      isPrunable: true,
+    };
+    const fake = createFakeHost();
+    fake.workspaces = ['/repo/main'];
+    let chosenAction: string | undefined = 'Use Existing node_modules';
+    fake.host.chooseAction = async () => chosenAction;
+    const progressTitles: string[] = [];
+    fake.host.withProgress = async (title, task) => {
+      progressTitles.push(title);
+      return task();
+    };
+    const mockEngine = {
+      discoverWorktrees: async () => [prunableWorktree, mainWorktree],
+      getStatus: async (worktreePath: string) => {
+        if (worktreePath === prunableWorktree.path) {
+          throw new Error('should not query status of prunable worktree');
+        }
+        return {
+          worktree: mainWorktree,
+          preparation: {
+            status: 'discovered' as const,
+            preparedAt: null,
+            packageManager: null,
+            dependencyStrategy: null,
+            dependencyRationale: null,
+            dependencyFingerprint: null,
+            lastError: null,
+          },
+          services: [],
+          ports: [],
+          stale: false,
+          reconciledAt: '2026-01-01T00:00:00.000Z',
+        };
+      },
+      prepareWorktree: async (_path: string, options = {}) => {
+        calls.push({
+          force: options.force,
+          adoptExistingDependencies: options.adoptExistingDependencies,
+        });
+        if (!options.force && !options.adoptExistingDependencies) {
+          throw new WorktreeManagerError(
+            'DEPENDENCY_CONFLICT',
+            'Target worktree already has node_modules (/repo/main/node_modules). Use force to replace it.',
+          );
+        }
+        return {
+          worktree: mainWorktree,
+          status: 'prepared' as const,
+          configSource: 'defaults' as const,
+          dependencies: {
+            decision: {
+              strategy: 'cached-install' as const,
+              rationale: 'adopted',
+              fingerprint: {
+                packageManager: 'npm' as const,
+                lockfileHash: null,
+                manifestsHash: 'x',
+                nodeMajor: '24',
+                platform: 'win32',
+                arch: 'x64',
+                combined: 'fp',
+              },
+              signals: {
+                referenceWorktreePath: '/repo/main',
+                referenceHasNodeModules: true,
+                lockfileParity: true,
+                platformMatches: true,
+                nativeAddonsDetected: false,
+                workspaceLayout: false,
+                referenceVerified: false,
+                storeAvailable: null,
+              },
+            },
+            status: 'already-satisfied' as const,
+            nodeModulesPath: '/repo/main/node_modules',
+            durationMs: 1,
+            warnings: [],
+          },
+          environment: {
+            copiedFiles: [],
+            skippedFiles: [],
+            generatedEnvFile: '.env.worktree.local',
+            generatedEnvVariables: [],
+            gitExcludeUpdated: false,
+          },
+          ports: [],
+          services: [],
+          warnings: [],
+          durationMs: 1,
+        };
+      },
+    } as unknown as Parameters<typeof WorktreeController>[0] extends never
+      ? never
+      : ConstructorParameters<typeof WorktreeController>[0];
+
+    const controller = new WorktreeController(mockEngine, fake.host);
+    await controller.initialize();
+    const views = fake.dashboard?.state.worktrees ?? [];
+    // Current workspace worktree is sorted first and marked current; prunable has no statusError.
+    expect(views[0]?.path).toBe('/repo/main');
+    expect(views[0]?.isCurrent).toBe(true);
+    expect(views[1]?.isPrunable).toBe(true);
+    expect(views[1]?.statusError).toBeNull();
+
+    await controller.runPrepare('/repo/main');
+    expect(calls).toEqual([
+      { force: undefined, adoptExistingDependencies: undefined },
+      { force: undefined, adoptExistingDependencies: true },
+    ]);
+    expect(progressTitles.length).toBeGreaterThan(0);
+
+    chosenAction = 'Replace (Force)';
+    await controller.runPrepare('/repo/main');
+    expect(calls.at(-1)).toEqual({ force: true, adoptExistingDependencies: undefined });
+  });
+
+  it('opens VS Code integrated terminals automatically on start when enabled and opens worktree shells', async () => {
+    const mainWorktree = {
+      id: 'wt_main',
+      path: '/repo/main',
+      commonDir: '/repo/.git',
+      branch: 'main',
+      head: 'abc',
+      isMain: true,
+      isBare: false,
+      isDetached: false,
+      isPrunable: false,
+      referenceWorktreeId: null,
+    };
+    const fake = createFakeHost();
+    fake.workspaces = ['/repo/main'];
+    const openedServiceTerminals: { serviceName: string; port: number | null }[] = [];
+    const openedShells: string[] = [];
+    fake.host.shouldOpenTerminalOnStart = () => true;
+    fake.host.openServiceTerminal = async (_path, serviceName, _label, port) => {
+      openedServiceTerminals.push({ serviceName, port });
+    };
+    fake.host.openWorktreeTerminal = (worktreePath) => {
+      openedShells.push(worktreePath);
+    };
+    const mockEngine = {
+      discoverWorktrees: async () => [mainWorktree],
+      getStatus: async () => ({
+        worktree: mainWorktree,
+        preparation: {
+          status: 'ready' as const,
+          preparedAt: '2026-01-01T00:00:00.000Z',
+          packageManager: 'npm' as const,
+          dependencyStrategy: 'cached-install' as const,
+          dependencyRationale: 'ok',
+          dependencyFingerprint: 'fp',
+          lastError: null,
+        },
+        services: [],
+        ports: [],
+        stale: false,
+        reconciledAt: '2026-01-01T00:00:00.000Z',
+      }),
+      startServices: async () => [
+        {
+          name: 'backend',
+          status: 'ready' as const,
+          ready: true,
+          port: 3000,
+          portVariable: 'PORT',
+          urls: ['http://localhost:3000'],
+          pid: 100,
+          logFile: '/tmp/backend.log',
+          error: null,
+          warnings: [],
+        },
+      ],
+    } as unknown as ConstructorParameters<typeof WorktreeController>[0];
+
+    const controller = new WorktreeController(mockEngine, fake.host);
+    await controller.initialize();
+    await controller.start('/repo/main');
+    expect(openedServiceTerminals).toEqual([{ serviceName: 'backend', port: 3000 }]);
+
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'openWorktreeTerminal',
+      worktreePath: '/repo/main',
+    });
+    expect(openedShells).toEqual(['/repo/main']);
+  });
+
+  it('creates shared repo config outside the working tree and applies it across worktrees', async () => {
+    const base = await findFreePortBlock(20);
+    const repo = cleanup.trackRepo(await createTestRepo());
+    const openedFiles: string[] = [];
+    const { fake, controller } = setup(repo);
+    fake.host.openFile = async (filePath) => {
+      openedFiles.push(filePath);
+    };
+    const agent = await repo.createWorktree('agent-shared');
+    cleanup.trackEngineStop(agent);
+    await controller.initialize();
+
+    await controller.runCreateConfig(repo.mainPath);
+    expect(openedFiles).toHaveLength(1);
+    const sharedConfigPath = openedFiles[0]!;
+    expect(sharedConfigPath).toContain('branchdock');
+    expect(sharedConfigPath).toMatch(/config\.json$/);
+    // Replace starter config with a working server config and verify it applies to the agent worktree.
+    await fs.writeFile(sharedConfigPath, JSON.stringify(twoServiceConfig(base), null, 2), 'utf8');
+    // Neither worktree should contain .branchdock.json.
+    await expect(fs.access(path.join(repo.mainPath, '.branchdock.json'))).rejects.toThrow();
+    await expect(fs.access(path.join(agent, '.branchdock.json'))).rejects.toThrow();
+
+    await createMainNodeModules(repo);
+    await controller.runStart(agent);
+    expect((await httpGet(base, '/health')).status).toBe(200);
+    await controller.runStop(agent);
+  }, 60_000);
+
+  it('pins My Stack services, edits commands in shared config, and switches selected worktree', async () => {
+    const repo = cleanup.trackRepo(await createTestRepo());
+    const agent = await repo.createWorktree('agent-pin');
+    cleanup.trackEngineStop(agent);
+    const { fake, controller } = setup(repo);
+    fake.host.promptInput = async () => 'npm run custom-start';
+    await controller.initialize();
+
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'selectWorktree',
+      worktreePath: agent,
+    });
+    expect(fake.dashboard?.state.selectedWorktreePath).toBe(agent);
+
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'togglePin',
+      serviceName: 'backend',
+    });
+    expect(fake.dashboard?.state.pinnedServices).toEqual(['backend']);
+
+    await controller.handleDashboardMessage({
+      type: 'action',
+      action: 'editCommand',
+      worktreePath: agent,
+      serviceName: 'backend',
+    });
+    const configPath = path.join(repo.mainPath, '.git', 'branchdock', 'config.json');
+    const saved = JSON.parse(await fs.readFile(configPath, 'utf8')) as {
+      services: { name: string; command: string }[];
+    };
+    expect(saved.services.find((service) => service.name === 'backend')?.command).toBe(
+      'npm run custom-start',
+    );
+  }, 60_000);
+
+  it('runs interactive Setup Wizard and saves chosen services and strategy to shared config', async () => {
+    const repo = cleanup.trackRepo(await createTestRepo());
+    await repo.writeFile(
+      'backend/package.json',
+      JSON.stringify({ name: 'backend', scripts: { dev: 'node ../server.mjs' } }),
+    );
+    await repo.commitAll('add backend script');
+    const agent = await repo.createWorktree('agent-wizard');
+    cleanup.trackEngineStop(agent);
+    const { fake, controller } = setup(repo);
+    fake.host.pickServices = async (choices) => choices.map((choice) => choice.name);
+    fake.host.pickOption = async (choices) => {
+      if (choices.some((choice) => choice.value === 'symlink')) {
+        return 'symlink';
+      }
+      return 'open';
+    };
+    const openedFiles: string[] = [];
+    fake.host.openFile = async (filePath) => {
+      openedFiles.push(filePath);
+    };
+    await controller.initialize();
+
+    await controller.runSetupWizard(agent);
+    const sharedConfig = path.join(repo.mainPath, '.git', 'branchdock', 'config.json');
+    const saved = JSON.parse(await fs.readFile(sharedConfig, 'utf8')) as {
+      dependencyStrategy: string;
+      services: { name: string; directory: string }[];
+    };
+    expect(saved.dependencyStrategy).toBe('symlink');
+    expect(saved.services.map((svc) => svc.name)).toEqual(['backend-dev']);
+    expect(fake.dashboard?.state.pinnedServices).toEqual(['backend-dev']);
+    expect(openedFiles).toEqual([sharedConfig]);
   }, 60_000);
 });

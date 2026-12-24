@@ -20,7 +20,7 @@ import type {
   DependencyStrategy,
   PackageManager,
 } from './types.js';
-import { collectWorkspaceDirectories } from './workspace.js';
+import { collectPackageJsonDirs, collectWorkspaceDirectories } from './workspace.js';
 
 export interface PrepareDependenciesParams {
   targetPath: string;
@@ -30,6 +30,7 @@ export interface PrepareDependenciesParams {
   config: WorktreeManagerConfig;
   requested: DependencyStrategy;
   force: boolean;
+  adoptExisting?: boolean;
   signal?: AbortSignal;
   logger: Logger;
 }
@@ -69,6 +70,9 @@ async function existingDependenciesMatch(
     }
     return pathIsDirectory(nodeModulesPath);
   }
+  if (kind === 'pre-existing') {
+    return pathIsDirectory(nodeModulesPath);
+  }
   return stats.isDirectory() && !stats.isSymbolicLink();
 }
 
@@ -99,6 +103,71 @@ async function symlinkDependencies(
   referenceNodeModules: string,
 ): Promise<void> {
   await fs.symlink(referenceNodeModules, targetNodeModules, process.platform === 'win32' ? 'junction' : 'dir');
+}
+
+async function readNormalizedText(filePath: string): Promise<string | null> {
+  try {
+    return (await fs.readFile(filePath, 'utf8')).replace(/\r\n/g, '\n');
+  } catch {
+    return null;
+  }
+}
+
+async function subpackageManifestsMatch(
+  targetSubDir: string,
+  referenceSubDir: string,
+): Promise<boolean> {
+  for (const filename of ['package.json', 'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock']) {
+    const [targetContent, refContent] = await Promise.all([
+      readNormalizedText(path.join(targetSubDir, filename)),
+      readNormalizedText(path.join(referenceSubDir, filename)),
+    ]);
+    if (targetContent !== refContent) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * In multi-package repositories without root workspaces (e.g. backend/ and
+ * frontend/ each managing their own node_modules), link matching subfolder
+ * node_modules from the reference worktree when absent in the target.
+ */
+async function linkSubpackageDependencies(
+  targetPath: string,
+  referencePath: string,
+  workspaceRelatives: ReadonlySet<string>,
+  warnings: string[],
+): Promise<void> {
+  if (path.resolve(targetPath) === path.resolve(referencePath)) {
+    return;
+  }
+  const subDirs = await collectPackageJsonDirs(targetPath);
+  for (const relative of subDirs) {
+    if (workspaceRelatives.has(relative)) {
+      continue;
+    }
+    const parts = relative.split('/');
+    const targetSub = path.join(targetPath, ...parts);
+    const refSub = path.join(referencePath, ...parts);
+    const targetNm = path.join(targetSub, 'node_modules');
+    const refNm = path.join(refSub, 'node_modules');
+    if ((await lstatOrNull(targetNm)) !== null || !(await pathIsDirectory(refNm))) {
+      continue;
+    }
+    if (!(await subpackageManifestsMatch(targetSub, refSub))) {
+      warnings.push(
+        `Skipped linking ${relative}/node_modules because its manifest/lockfile differs from the reference worktree.`,
+      );
+      continue;
+    }
+    try {
+      await symlinkDependencies(targetNm, refNm);
+    } catch (error) {
+      warnings.push(`Could not link ${relative}/node_modules: ${errorMessage(error)}`);
+    }
+  }
 }
 
 export async function prepareDependencies(
@@ -137,7 +206,9 @@ export async function prepareDependencies(
 
   const nativeAddonsDetected = await detectNativeAddons(targetPath, referenceNodeModules);
   const hasLockfile = targetDetection.lockfile !== null;
-  const hasWorkspaceLayout = (await collectWorkspaceDirectories(targetPath)).length > 1;
+  const workspaceDirs = await collectWorkspaceDirectories(targetPath);
+  const workspaceRelatives = new Set(workspaceDirs.map((entry) => entry.relative));
+  const hasWorkspaceLayout = workspaceDirs.length > 1;
 
   const choice = selectDependencyStrategy({
     requested: params.requested,
@@ -182,6 +253,27 @@ export async function prepareDependencies(
       };
     }
 
+    if (params.adoptExisting && (await pathIsDirectory(targetNodeModules))) {
+      const adoptedNote =
+        'Adopting pre-existing node_modules directory in target worktree.';
+      return {
+        result: {
+          decision: {
+            ...choice.decision,
+            rationale: `${choice.decision.rationale} ${adoptedNote}`,
+          },
+          status: 'already-satisfied',
+          nodeModulesPath: targetNodeModules,
+          durationMs: Date.now() - startedAt,
+          warnings,
+        },
+        nodeModulesKind: 'pre-existing',
+        packageManager: targetDetection.packageManager,
+        yarnBerry: targetDetection.yarnBerry,
+        hasLockfile,
+      };
+    }
+
     throw new WorktreeManagerError(
       'DEPENDENCY_CONFLICT',
       `Target worktree already has node_modules (${targetNodeModules}) that is not recorded as a matching install. Use force to replace it.`,
@@ -211,6 +303,7 @@ export async function prepareDependencies(
         { cause: error },
       );
     }
+    await linkSubpackageDependencies(targetPath, referencePath, workspaceRelatives, warnings);
     logger.debug('Dependencies linked to reference worktree', {
       worktree: targetPath,
       reference: referencePath,
@@ -271,6 +364,7 @@ export async function prepareDependencies(
   if (!(await pathIsDirectory(targetNodeModules))) {
     await fs.mkdir(targetNodeModules, { recursive: true });
   }
+  await linkSubpackageDependencies(targetPath, referencePath, workspaceRelatives, warnings);
 
   logger.debug('Dependencies installed', {
     worktree: targetPath,

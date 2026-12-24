@@ -76,7 +76,10 @@ describe('schema and migrations', () => {
     const migrations = driver
       .prepare('SELECT version, name FROM schema_migrations ORDER BY version')
       .all<{ version: number; name: string }>();
-    expect(migrations).toEqual([{ version: 1, name: 'initial_schema' }]);
+    expect(migrations).toEqual([
+      { version: 1, name: 'initial_schema' },
+      { version: 2, name: 'service_groups' },
+    ]);
 
     const tables = driver
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -165,6 +168,7 @@ describe('StateStore worktrees, services, ports, and processes', () => {
       },
       {
         name: 'frontend',
+        group: 'web',
         ordinal: 0,
         directory: 'frontend',
         command: 'npm run start -- --port ${PORT}',
@@ -180,6 +184,7 @@ describe('StateStore worktrees, services, ports, and processes', () => {
     const services = store.listServices('wt_a');
     expect(services.map((service) => service.name)).toEqual(['frontend', 'backend']);
     expect(services[0]).toMatchObject({
+      group: 'web',
       directory: 'frontend',
       rangeKey: 'frontend',
       dependsOn: ['backend'],
@@ -203,6 +208,7 @@ describe('StateStore worktrees, services, ports, and processes', () => {
     store.replaceServices('wt_a', [
       {
         name: 'frontend',
+        group: 'web',
         ordinal: 0,
         directory: '.',
         command: 'node server.js',

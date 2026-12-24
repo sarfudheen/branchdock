@@ -67,7 +67,7 @@ async function psStartToken(pid: number): Promise<string | null> {
 
 async function windowsStartToken(pid: number): Promise<string | null> {
   try {
-    const script = `$p = Get-CimInstance Win32_Process -Filter "ProcessId = ${pid}"; if ($p) { $p.CreationDate.ToUniversalTime().ToString("o") }`;
+    const script = `try { [System.Diagnostics.Process]::GetProcessById(${pid}).StartTime.ToUniversalTime().ToString("o") } catch {}`;
     const { stdout } = await execFileAsync(
       'powershell.exe',
       ['-NoProfile', '-NonInteractive', '-Command', script],

@@ -19,6 +19,15 @@ export * from './events/types.js';
 export * from './logging/types.js';
 
 export * from './configuration/schema.js';
+export {
+  CONFIG_FILENAME,
+  REPO_CONFIG_FILENAME,
+  loadWorktreeConfig,
+  repoConfigPath,
+  resolveRepoConfigPath,
+} from './configuration/load.js';
+export { resolveServiceDefinitions, type ResolvedServiceDefinition } from './configuration/services.js';
+export { detectPackageManager, type PackageManagerDetection } from './dependencies/fingerprint.js';
 export * from './state/driver.js';
 export * from './state/schema.js';
 

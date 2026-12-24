@@ -58,15 +58,17 @@ function signalPosix(target: TerminateTarget, signal: NodeJS.Signals): void {
   }
 }
 
-async function taskkill(pid: number, force: boolean): Promise<void> {
+async function taskkill(pid: number, force: boolean): Promise<boolean> {
   const args = ['/PID', String(pid), '/T'];
   if (force) {
     args.push('/F');
   }
   try {
     await execFileAsync('taskkill', args, { windowsHide: true });
+    return true;
   } catch {
-    // taskkill exits non-zero when the process is already gone.
+    // taskkill exits non-zero when the process is gone or rejects soft termination without /F.
+    return false;
   }
 }
 
@@ -104,13 +106,17 @@ export async function terminateProcessTree(
     return;
   }
 
+  let softDelivered = true;
   if (process.platform === 'win32') {
-    await taskkill(target.pid, false);
+    softDelivered = await taskkill(target.pid, false);
   } else {
     signalPosix(target, 'SIGTERM');
   }
 
-  if (await waitForExit(target, graceMs, pollIntervalMs)) {
+  if (softDelivered && (await waitForExit(target, graceMs, pollIntervalMs))) {
+    return;
+  }
+  if (!isTargetAlive(target)) {
     return;
   }
 
